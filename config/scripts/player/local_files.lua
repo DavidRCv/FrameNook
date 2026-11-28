@@ -1,5 +1,6 @@
 local mp = require("mp")
 local utils = require("mp.utils")
+local windows = require("windows")
 
 local extensions = {
     avi = true, m2ts = true, m4v = true, mkv = true, mov = true, mp4 = true,
@@ -18,11 +19,13 @@ local function video_path(path)
         return nil
     end
     local full_path = utils.join_path(utils.getcwd(), path)
-    if not full_path:match("^%a:[/\\]") then
+    local drive = full_path:match("^(%a:)[/\\]")
+    if not drive or full_path:sub(3):find(":", 1, true) then
         return nil
     end
     local extension = full_path:lower():match("%.([%a%d]+)$")
-    local info = extension and extensions[extension] and utils.file_info(full_path)
+    if not extensions[extension] or not windows.is_local_drive(drive .. "\\") then return nil end
+    local info = utils.file_info(full_path)
     return info and info.is_file and full_path or nil
 end
 

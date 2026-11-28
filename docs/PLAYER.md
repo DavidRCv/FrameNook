@@ -1,0 +1,47 @@
+# Player architecture and verification
+
+The Windows launcher starts portable mpv with this checkout's configuration. mpv handles decoding, audio, subtitles, and presentation. Its Lua environment loads config/scripts/player/main.lua as a directory script and resolves the sibling Lua modules.
+
+| File | Responsibility |
+| --- | --- |
+| main.lua | Starts the file handling and controller scripts. |
+| controller.lua | Observes playback state, interprets keyboard and mouse actions, submits changed frames, and updates mouse hit areas. |
+| view.lua | Builds the transport and Settings layouts and returns drawing data and named hit targets. |
+| drawing.lua and icons.lua | Define the ASS drawing primitives, text, and icon shapes used by the layouts. |
+| preferences.lua and windows.lua | Load and save the profile and call the small set of Win32 APIs the player uses. |
+| borders.lua | Maps the selected border to the mpv renderer's live options. |
+| local_files.lua | Validates file inputs, handles dropped paths, and opens the Windows picker. |
+
+## Decisions
+
+- **Borders.** Dark is the default for existing profiles. Black uses RGB 0, 0, 0, including under the overlay's dark scrim. Ambient uses mpv's native gpu-next border blur with a 36-pixel radius. It uses the window padding determined by the video's aspect ratio, so the video frame keeps its original size and position. Bars encoded in the video belong to the source picture. Wessel Kroos's browser extension is MIT-licensed and served as the visual reference. The implementation uses the bundled player renderer. [mpv renderer options](https://mpv.io/manual/stable/#options-border-background) · [Extension license](https://github.com/WesselKroos/youtube-ambilight/blob/develop/LICENSE)
+- **Settings.** The config-local Win32 INI keeps SkipSeconds and InterfaceScale from older versions. VideoBorders stores 1 for Dark, 2 for Black, or 3 for Ambient. Playback applies the stored mode. The empty player uses the Dark background.
+- **Redraw.** The timer still handles pointer reveal and fading. Playback property observers, Settings actions, and pointer changes invalidate the current frame. A stable scene exits before view rendering or text escaping. When adding a visible state, route changes through set_state or mark the scene dirty.
+- **Local input.** Check the drive type before looking up the path. Fixed, removable, optical, and RAM drives are permitted. Mapped network and unknown drive types are rejected. The check concerns the source drive and the app's own playback inputs. Decoder isolation, system picker navigation, and filesystem redirection are separate concerns.
+- **Demo launcher.** The final line chains directly to the other batch file. The old CALL reparsed the expanded path, which broke folders containing a literal pair of percent signs.
+
+## Regression suite
+
+The LuaJIT suite mocks mpv and Windows. It checks behavior such as rejecting mapped drives before file lookup, retaining the same scene across 900 paused ticks, and applying the new border choices. On a machine with LuaJIT, run it from the repository root.
+
+~~~powershell
+luajit tests/player.lua
+~~~
+
+The same suite runs in Docker Desktop's Linux engine with read-only source and test mounts and networking disabled at runtime.
+
+~~~powershell
+docker build -t local-video-player-tests tests
+$scripts = (Resolve-Path config/scripts/player).Path
+$tests = (Resolve-Path tests).Path
+$options = @(
+    'run', '--rm', '--network', 'none', '--read-only', '--cap-drop', 'ALL',
+    '--security-opt', 'no-new-privileges', '--memory', '128m', '--cpus', '0.75',
+    '--user', '65534:65534',
+    '--mount', "type=bind,source=$scripts,target=/player,readonly",
+    '--mount', "type=bind,source=$tests,target=/tests,readonly"
+)
+docker @options local-video-player-tests luajit /tests/player.lua /player
+~~~
+
+Use Windows for the real render and input checks. Open a generated 4:3 clip in a 16:9 window. Switch modes in Settings and check that Black is pure black in the unused area and Ambient follows the picture at a new seek position. Restart the player and check the selected mode. Test a video that fills the window, click and drag on the timeline, enter and leave fullscreen, and switch audio and subtitle tracks. A live network mapping and a physical File Explorer drag require separate Windows checks.

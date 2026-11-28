@@ -4,4 +4,4 @@ if not exist "%~dp0artifacts\Spectrum Study.mkv" (
     pause
     exit /b 1
 )
-call "%~dp0Open Player.cmd" "%~dp0artifacts\Spectrum Study.mkv"
+"%~dp0Open Player.cmd" "%~dp0artifacts\Spectrum Study.mkv"
