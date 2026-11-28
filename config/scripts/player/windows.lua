@@ -38,7 +38,9 @@ function windows.ini(path, section)
             return kernel.GetPrivateProfileIntW(section_name, wide(key), fallback, filename)
         end,
         write = function(key, value)
-            return kernel.WritePrivateProfileStringW(section_name, wide(key), wide(tostring(value)), filename) ~= 0
+            local key_name = key and wide(key) or nil
+            local contents = value ~= nil and wide(tostring(value)) or nil
+            return kernel.WritePrivateProfileStringW(section_name, key_name, contents, filename) ~= 0
         end,
     }
 end

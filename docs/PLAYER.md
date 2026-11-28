@@ -1,16 +1,19 @@
 # Player architecture and verification
 
-The Windows launcher starts portable mpv with this checkout's configuration. mpv handles decoding, audio, subtitles, and presentation. Its Lua environment loads config/scripts/player/main.lua as a directory script and resolves the sibling Lua modules.
+The Windows launcher starts bundled mpv with the configuration next to the executable. mpv handles decoding, audio, subtitles, and presentation. Its Lua environment loads config/scripts/player/main.lua as a directory script and resolves the sibling Lua modules. FrameNook owns the overlay, the local-file policy, menus, and playback preferences.
 
 | File | Responsibility |
 | --- | --- |
-| main.lua | Starts the file handling and controller scripts. |
+| main.lua | Starts local file handling, the controller, and the resume lifecycle. |
 | controller.lua | Observes playback state, interprets keyboard and mouse actions, submits changed frames, and updates mouse hit areas. |
 | view.lua | Builds the transport and Settings layouts and returns drawing data and named hit targets. |
 | drawing.lua and icons.lua | Define the ASS drawing primitives, text, and icon shapes used by the layouts. |
 | preferences.lua and windows.lua | Load and save the profile and call the small set of Win32 APIs the player uses. |
 | borders.lua | Maps the selected border to the mpv renderer's live options. |
-| local_files.lua | Validates file inputs, handles dropped paths, and opens the Windows picker. |
+| local_files.lua | Validates inputs, handles dropped paths, opens the Windows picker, and finds the next local video. |
+| menus.lua | Runs selection menus and maps playback options to mpv track, speed, timing, and chapter properties. |
+| resume.lua | Saves the playback position on unload and offers to resume unfinished videos. |
+| launcher/FrameNook.cpp | Starts the bundled executable and passes separately quoted local media arguments after the option separator. |
 
 ## Decisions
 
@@ -19,6 +22,10 @@ The Windows launcher starts portable mpv with this checkout's configuration. mpv
 - **Redraw.** The timer still handles pointer reveal and fading. Playback property observers, Settings actions, and pointer changes invalidate the current frame. A stable scene exits before view rendering or text escaping. When adding a visible state, route changes through set_state or mark the scene dirty.
 - **Local input.** Check the drive type before looking up the path. Fixed, removable, optical, and RAM drives are permitted. Mapped network and unknown drive types are rejected. The check concerns the source drive and the app's own playback inputs. Decoder isolation, system picker navigation, and filesystem redirection are separate concerns.
 - **Demo launcher.** The final line chains directly to the other batch file. The old CALL reparsed the expanded path, which broke folders containing a literal pair of percent signs.
+- **Playback preferences.** Store language indices alongside existing settings. Use mpv's language matching at the next open and reset manual track overrides on file change. Speed and subtitle delay are per-file engine options. [mpv track selection and file-local options](https://mpv.io/manual/stable/#track-selection)
+- **Resume.** Capture the seek position before mpv unloads a video and use the end reason to clear completed videos. Ignore positions under five seconds or within five seconds of the end. Key the local INI by a hash of the path, size, and modification time. A resume prompt temporarily pauses playback and preserves the saved position if the user closes the player while it is open. Engine watch-later is turned off because FrameNook owns the prompt.
+- **Subtitle imports.** Reuse the video picker and drive checks. Capture the loaded video identity at picker launch and discard the result if playback changed before the dialog returned.
+- **Release layout.** The launcher passes the bundled engine an absolute configuration directory and quotes the arguments without passing them through a command shell. The release ZIP carries the executable, config/scripts, mpv, and its license. The user's profile and test fixtures stay outside the archive.
 
 ## Regression suite
 

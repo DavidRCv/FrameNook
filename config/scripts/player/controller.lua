@@ -1,9 +1,10 @@
 local mp = require("mp")
-local input = require("mp.input")
 local borders = require("borders")
 local preferences = require("preferences")
 local geometry = require("geometry")
 local view = require("view")
+local files = require("local_files")
+local menus = require("menus")
 local clamp, hit, box = geometry.clamp, geometry.hit, geometry.box
 
 local overlay = mp.create_osd_overlay("ass-events")
@@ -16,7 +17,7 @@ local state = {
 local default_mouse = {x = -1, y = -1, hover = false}
 local layout, active_areas = {}, {}
 local previous_frame, dirty, subtitle_offset = nil, true, 0
-local next_focus = {skip = "scale", scale = "border", border = "skip"}
+local next_focus = {skip = "scale", scale = "border", border = "playback", playback = "skip"}
 
 local function set_state(key, value)
     if state[key] ~= value then
@@ -29,13 +30,18 @@ local function reveal()
     state.reveal_until = mp.get_time() + 2.2
 end
 
+menus.observe(function(active)
+    set_state("menu", active)
+    reveal()
+end)
+
 local function toggle_pause()
-    if not state.idle and not state.settings then mp.commandv("cycle", "pause") end
+    if not state.idle and not state.settings and not state.menu then mp.commandv("cycle", "pause") end
     reveal()
 end
 
 local function seek(seconds)
-    if not state.idle then mp.commandv("no-osd", "seek", seconds, "relative+exact") end
+    if not state.idle and not state.menu then mp.commandv("no-osd", "seek", seconds, "relative+exact") end
     reveal()
 end
 
@@ -56,37 +62,7 @@ end
 
 local function track_menu()
     if state.idle or state.menu or state.settings then return end
-    local names, choices = {}, {}
-    for _, kind in ipairs({"audio", "sub"}) do
-        local prefix = kind == "audio" and "Audio" or "Subtitles"
-        local property = kind == "audio" and "aid" or "sid"
-        if kind == "sub" then
-            local active = mp.get_property(property) == "no"
-            names[#names + 1] = prefix .. "  /  Off" .. (active and "  (selected)" or "")
-            choices[#choices + 1] = {property = property, id = "no"}
-        end
-        for _, track in ipairs(mp.get_property_native("track-list", {})) do
-            if track.type == kind then
-                local label = track.title or track.lang or ("Track " .. track.id)
-                names[#names + 1] = prefix .. "  /  " .. label .. (track.selected and "  (selected)" or "")
-                choices[#choices + 1] = {property = property, id = tostring(track.id)}
-            end
-        end
-    end
-    set_state("menu", true)
-    input.select({
-        prompt = "Audio and subtitles",
-        items = names,
-        console_opt_overrides = {font_size = math.floor(21 * preferences.scale / 100 + 0.5), background_alpha = 65},
-        submit = function(index)
-            local choice = choices[index]
-            if choice and not state.idle then mp.set_property(choice.property, choice.id) end
-        end,
-        closed = function()
-            set_state("menu", false)
-            reveal()
-        end,
-    })
+    menus.tracks()
 end
 
 local function set_skip(seconds)
@@ -139,6 +115,12 @@ local function move_focus()
     if state.settings then set_state("settings_focus", next_focus[state.settings_focus] or "skip") end
 end
 
+local function playback_menu()
+    if state.menu then return end
+    if state.settings then toggle_settings() end
+    menus.playback()
+end
+
 local function adjust_skip_or_setting(direction)
     if not state.settings then
         seek(direction * preferences.skip)
@@ -149,6 +131,8 @@ local function adjust_skip_or_setting(direction)
             if preferences.scale ~= old then preferences.save("scale") end
         elseif state.settings_focus == "border" then
             set_border(clamp(preferences.border + direction, 1, #borders))
+        elseif state.settings_focus == "playback" then
+            playback_menu()
         else
             set_skip(direction == -1 and 5 or 10)
         end
@@ -158,6 +142,7 @@ end
 local actions = {
     open = function() mp.commandv("script-message", "open-video") end,
     settings = toggle_settings,
+    playback = playback_menu,
     pause = toggle_pause,
     ["skip-back"] = function() seek(-preferences.skip) end,
     ["skip-forward"] = function() seek(preferences.skip) end,
@@ -330,7 +315,6 @@ mp.observe_property("idle-active", "bool", function(_, value)
     if state.idle then
         set_state("scrub", nil)
         state.drag_volume, state.pressed = nil, nil
-        if state.menu then input.terminate() end
     end
     reveal()
 end)
@@ -366,6 +350,13 @@ mp.register_script_message("player-back", function()
 end)
 mp.register_script_message("player-settings", toggle_settings)
 mp.register_script_message("player-settings-focus", move_focus)
+mp.register_script_message("player-settings-enter", function()
+    if state.settings and state.settings_focus == "playback" then playback_menu() end
+end)
+mp.register_script_message("player-playback", playback_menu)
+mp.register_script_message("player-next-video", function()
+    if not state.menu and not state.settings then files.next_video() end
+end)
 mp.register_event("shutdown", finish_scale_drag)
 mp.register_script_message("player-tracks", track_menu)
 mp.add_periodic_timer(1 / 30, tick)

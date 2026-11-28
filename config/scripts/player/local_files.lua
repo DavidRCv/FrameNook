@@ -7,14 +7,17 @@ local extensions = {
     mpeg = true, mpg = true, ts = true, webm = true, wmv = true,
 }
 local filter = "Video files|*.avi;*.m2ts;*.m4v;*.mkv;*.mov;*.mp4;*.mpeg;*.mpg;*.ts;*.webm;*.wmv"
+local subtitle_extensions = {srt = true, ass = true, ssa = true, vtt = true}
+local subtitle_filter = "Subtitle files|*.srt;*.ass;*.ssa;*.vtt"
 local picker_open = false
-local rejected = false
+local rejected, source, loaded, finished = false, nil, nil, nil
+local files = {}
 
 local function notice(message)
     mp.osd_message(message, 3)
 end
 
-local function video_path(path)
+local function file_path(path, allowed)
     if type(path) ~= "string" or path == "" or path:find("://", 1, true) then
         return nil
     end
@@ -24,13 +27,13 @@ local function video_path(path)
         return nil
     end
     local extension = full_path:lower():match("%.([%a%d]+)$")
-    if not extensions[extension] or not windows.is_local_drive(drive .. "\\") then return nil end
+    if not allowed[extension] or not windows.is_local_drive(drive .. "\\") then return nil end
     local info = utils.file_info(full_path)
-    return info and info.is_file and full_path or nil
+    if info and info.is_file then return full_path, info end
 end
 
 local function open_video(path)
-    local filename = video_path(path)
+    local filename = file_path(path, extensions)
     if filename then
         mp.commandv("loadfile", filename, "replace")
     else
@@ -39,7 +42,10 @@ local function open_video(path)
 end
 
 mp.add_hook("on_load", 45, function()
-    rejected = not video_path(mp.get_property("path"))
+    finished = nil
+    local filename, info = file_path(mp.get_property("path"), extensions)
+    source = filename and {path = filename, info = info} or nil
+    rejected = not source
     if rejected then
         -- Keep invalid inputs from reaching a file or network stream handler.
         mp.set_property("stream-open-filename", "null://")
@@ -49,6 +55,7 @@ end)
 mp.register_event("file-loaded", function()
     for _, track in ipairs(mp.get_property_native("track-list", {})) do
         if track.type == "video" and not track.image and not track.albumart then
+            loaded = source
             return
         end
     end
@@ -56,7 +63,18 @@ mp.register_event("file-loaded", function()
     notice("This file has no video track.")
 end)
 
+local previous
+mp.add_hook("on_unload", 45, function()
+    previous, loaded = loaded, nil
+end)
+
+function files.current()
+    return loaded
+end
+
 mp.register_event("end-file", function(event)
+    if previous and event.reason == "eof" then finished = previous end
+    previous = nil
     if rejected then
         notice("Choose a video file on this PC.")
     elseif event.reason == "error" then
@@ -70,7 +88,7 @@ mp.observe_property("dropped-files", "native", function(_, drop)
     end
 end)
 
-mp.register_script_message("open-video", function()
+local function pick_file(title, pattern, on_pick)
     if picker_open then return end
     picker_open = true
     local command = ([[
@@ -78,7 +96,7 @@ mp.register_script_message("open-video", function()
         [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
         Add-Type -AssemblyName System.Windows.Forms
         $dialog = [Windows.Forms.OpenFileDialog]::new()
-        $dialog.Title = 'Open video'
+        $dialog.Title = '%s'
         $dialog.Filter = '%s'
         $dialog.CheckFileExists = $true
         try {
@@ -89,7 +107,7 @@ mp.register_script_message("open-video", function()
         } finally {
             $dialog.Dispose()
         }
-    ]]):format(filter)
+    ]]):format(title, pattern)
     mp.command_native_async({
         name = "subprocess",
         args = {"powershell.exe", "-NoProfile", "-STA", "-WindowStyle", "Hidden", "-Command", command},
@@ -100,10 +118,64 @@ mp.register_script_message("open-video", function()
         picker_open = false
         if not success or result.status ~= 0 then
             mp.msg.error("File picker failed: " .. (result and result.stderr or "unknown error"))
-            notice("Could not open the file picker. You can drop a video here.")
+            notice("Could not open the file picker.")
             return
         end
-        local filename = result.stdout:gsub("[\r\n]+$", "")
-        if filename ~= "" then open_video(filename) end
+        local filename = (result.stdout or ""):gsub("[\r\n]+$", "")
+        if filename ~= "" then on_pick(filename) end
     end)
+end
+
+mp.register_script_message("open-video", function()
+    pick_file("Open video", filter, open_video)
 end)
+
+function files.pick_subtitle()
+    local video = loaded
+    if not video then return end
+    pick_file("Add subtitle file", subtitle_filter, function(path)
+        if loaded ~= video then return end
+        local filename = file_path(path, subtitle_extensions)
+        if not filename then
+            notice("Choose an SRT, ASS, SSA, or VTT file on this PC.")
+        else
+            mp.commandv("sub-add", filename, "cached")
+        end
+    end)
+end
+
+-- Compare digit runs by length and then by text, without converting long numbers to doubles.
+local function sort_key(name)
+    return name:lower():gsub("%d+", function(digits)
+        digits = digits:gsub("^0+", "")
+        return string.format("%03d%s", #digits, digits)
+    end)
+end
+
+function files.next_video()
+    local video = loaded or finished
+    if not video then return end
+    local directory, current = utils.split_path(video.path)
+    local current_key = sort_key(current)
+    local best_name, best_key
+    for _, name in ipairs(utils.readdir(directory, "files") or {}) do
+        if extensions[name:lower():match("%.([%a%d]+)$")] then
+            local key = sort_key(name)
+            local after_current = key > current_key or (key == current_key and name > current)
+            if after_current and (not best_key or key < best_key or (key == best_key and name < best_name)) then
+                best_name, best_key = name, key
+            end
+        end
+    end
+    if best_name then
+        open_video(utils.join_path(directory, best_name))
+    else
+        notice("No next video in this folder.")
+    end
+end
+
+function files.can_advance()
+    return loaded ~= nil or finished ~= nil
+end
+
+return files

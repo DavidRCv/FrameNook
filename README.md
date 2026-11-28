@@ -1,19 +1,27 @@
-# Local Video Player
+# FrameNook
 
-A Windows prototype for watching local videos with controls drawn over the picture. The interface is an original Lua controller running inside portable mpv.
+A portable Windows x64 player for local videos. The interface is an original Lua controller running inside the bundled mpv engine.
 
 ## Use it
 
-Double-click **Open Player.cmd** to open the player. Use **Open video**, the folder icon, Ctrl+O, or drag a video from File Explorer into the window. **Open Demo.cmd** plays the generated 24-second demo with two audio tracks and optional captions.
+Extract the release ZIP into a folder you can write to and double-click **FrameNook.exe**. Use **Open video**, the folder icon, Ctrl+O, or drag a local video into the window. From File Explorer you can also choose **Open with** and browse to FrameNook.exe.
+
+In the source checkout, **Open Player.cmd** runs the development copy and **Open Demo.cmd** plays the generated 24-second demo.
 
 | Action | Control |
 | --- | --- |
 | Play or pause | Space or the center button |
 | Seek | Click or drag the timeline. Left/Right and the curved arrows jump by the interval in Settings. |
 | Adjust volume | Drag the volume slider or press Up or Down. M or the speaker icon toggles mute. |
-| Audio and subtitles | A, T, or the caption icon opens the track picker. Choose a track with the mouse or arrow keys and Enter. |
+| Audio and subtitles | A, T, or the caption icon opens the track picker. Choose an embedded track, turn captions off, or use **Add subtitle file** to load a local SRT, ASS, SSA, or VTT. |
+| Playback options | P or **Settings → Playback**. Set the speed, adjust subtitle timing in 100 ms steps, jump to an embedded chapter, or choose preferred audio and subtitle languages. |
+| Next video | N or **Next video in this folder**. Numbered videos sort numerically. This also works when a video finishes and the player returns to idle. |
 | Fullscreen | F, F11, or the fullscreen icon. Esc returns to the window. |
 | Settings | S or the gear. Choose the skip interval, UI size from 50% to 150%, and video borders. Tab chooses a setting, Left/Right adjusts it, and Esc closes the panel. |
+
+Playback speed and subtitle timing reset when a different video opens. Preferred languages apply to the next video and fall back to mpv's automatic selection when unavailable. Use the track picker to make a different choice while a video is playing.
+
+FrameNook remembers positions by default. When you reopen an unfinished video with a saved position, it offers **Resume** or **Start over**. Position history lives in the local profile and clears when you turn **Remember positions** off in the Playback menu.
 
 ## UI behavior
 
@@ -28,6 +36,8 @@ The picker accepts common video extensions, including MP4, MKV, MOV, AVI, and We
 ## Set up a fresh checkout
 
 Run **Install Runtime.ps1** from PowerShell to fetch the pinned mpv 0.42.0 Windows x64 release into the checkout. The script compares the download against the release SHA-256. The launcher reads this checkout's mpv configuration. To regenerate the demo, run **New Demo Clip.ps1** with FFmpeg on PATH.
+
+Run **Build Release.ps1** with Visual Studio C++ x64 Build Tools and a Windows SDK installed. It verifies the runtime hash, builds the launcher, and assembles the portable folder and ZIP under the ignored release directory. The archive starts with a fresh local profile. To carry over existing development preferences, copy the development config/player-settings.ini into the package's config directory before opening FrameNook.
 
 Development and playback artifacts live under the ignored runtime and artifacts directories. Keep personal videos outside the repo.
 

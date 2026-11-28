@@ -139,6 +139,9 @@ function view.render(w, h, state, preferences)
             text(label, left_x + width * s / 2, center_y, 15 * s, 5, color.white, 1)
         end
 
+        local playback_focused = state.settings_focus == "playback"
+        choice("Playback...", right - 132 * s, y + 30 * s, 94,
+            playback_focused, playback_focused, "playback")
         text("Skip interval", left, y + 87 * s, 16 * s, 4, color.white, 1)
         for index, seconds in ipairs({5, 10}) do
             choice(seconds .. " s", right - (3 - index) * 54 * s, y + 87 * s, 51,

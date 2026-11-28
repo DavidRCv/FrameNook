@@ -1,6 +1,9 @@
 local modules_path = arg[1] or "config/scripts/player"
 package.path = modules_path .. "/?.lua;" .. package.path
-local module_names = {"main", "controller", "local_files", "view", "drawing", "icons", "borders", "geometry", "preferences", "windows"}
+local module_names = {
+    "main", "controller", "local_files", "menus", "resume", "view", "drawing",
+    "icons", "borders", "geometry", "preferences", "windows",
+}
 
 local function check(condition, message)
     if not condition then error(message, 2) end
@@ -21,8 +24,9 @@ local function fresh()
         commands = {}, hooks = {}, events = {}, props = {}, observations = {}, messages = {},
         writes = {}, lookups = {}, overlay_updates = 0, escapes = 0, enabled = {}, areas = {},
         w = 1120, h = 630, time = 0, mouse = {x = -1, y = -1, hover = false},
-        files = {}, saved = {}, bindings = {}, drives = {["C:\\"] = 3, ["M:\\"] = 4},
+        files = {}, saved = {}, positions = {}, bindings = {}, drives = {["C:\\"] = 3, ["M:\\"] = 4},
     }
+    local callbacks, event_order = {}, 0
     local mp = {}
     local overlay = {update = function() ctx.overlay_updates = ctx.overlay_updates + 1 end,
         remove = function() ctx.overlay_removed = true end}
@@ -42,10 +46,25 @@ local function fresh()
     mp.set_property = function(key, value) ctx.props[key] = value end
     mp.set_property_number = mp.set_property
     mp.set_property_bool = mp.set_property
+    mp.set_property_native = mp.set_property
     mp.osd_message = function(message) ctx.notice = message end
     mp.msg = {warn = function() end, error = function() end}
-    mp.add_hook = function(name, _, fn) ctx.hooks[name] = fn end
-    mp.register_event = function(name, fn) ctx.events[name] = fn end
+    local function register(handlers, name, priority, fn)
+        callbacks[handlers] = callbacks[handlers] or {}
+        local group = callbacks[handlers]
+        group[name] = group[name] or {}
+        local list = group[name]
+        list[#list + 1] = {priority = priority, run = fn}
+        table.sort(list, function(a, b) return a.priority < b.priority end)
+        handlers[name] = function(...)
+            for _, callback in ipairs(list) do callback.run(...) end
+        end
+    end
+    mp.add_hook = function(name, priority, fn) register(ctx.hooks, name, priority, fn) end
+    mp.register_event = function(name, fn)
+        event_order = event_order + 1
+        register(ctx.events, name, event_order, fn)
+    end
     mp.observe_property = function(name, _, fn) ctx.observations[name] = fn end
     mp.register_script_message = function(name, fn) ctx.messages[name] = fn end
     mp.commandv = function(...) ctx.commands[#ctx.commands + 1] = {...}; return true end
@@ -72,8 +91,10 @@ local function fresh()
         getcwd = function() return "C:\\audit" end,
         join_path = function(root, path)
             if path:match("^%a:[/\\]") or path:sub(1, 2) == "\\\\" then return path end
-            return root .. "\\" .. path
+            return root:gsub("[/\\]+$", "") .. "\\" .. path
         end,
+        split_path = function(path) return path:match("^(.*[/\\])([^/\\]+)$") end,
+        readdir = function() return ctx.directory end,
         file_info = function(path)
             ctx.lookups[#ctx.lookups + 1] = path
             return ctx.files[path]
@@ -85,11 +106,17 @@ local function fresh()
             return #value + 1
         end,
         GetDriveTypeW = function(root) return ctx.drives[root.value] or 1 end,
-        GetPrivateProfileIntW = function(_, key, fallback)
-            return ctx.saved[key.value] or fallback
+        GetPrivateProfileIntW = function(section, key, fallback)
+            local store = section.value == "Resume" and ctx.positions or ctx.saved
+            return store[key.value] or fallback
         end,
-        WritePrivateProfileStringW = function(_, key, value)
-            ctx.writes[key.value] = tonumber(value.value)
+        WritePrivateProfileStringW = function(section, key, value)
+            local number = value and tonumber(value.value)
+            if section.value == "Resume" then
+                if key then ctx.positions[key.value] = number else ctx.positions = {} end
+            else
+                ctx.writes[key.value], ctx.saved[key.value] = number, number
+            end
             return 1
         end,
     }
@@ -100,13 +127,37 @@ local function fresh()
             self.text = string.format("m %d %d l %d %d", x, y, right, bottom)
         end}
     end}
-    package.loaded["mp.input"] = {select = function(spec) ctx.track_menu = spec end, terminate = function() end}
+    function ctx.choose(index)
+        local menu = assert(ctx.track_menu, "no active menu")
+        ctx.track_menu = nil
+        if index then menu.submit(index) end
+        menu.closed()
+    end
+    package.loaded["mp.input"] = {
+        select = function(spec) ctx.track_menu = spec end,
+        terminate = function() if ctx.track_menu then ctx.choose() end end,
+    }
     package.loaded["ffi"] = {
         cdef = function() end,
         new = function() return {} end,
         load = function() return windows end,
     }
     return ctx
+end
+
+local function start_video(ctx, filename)
+    ctx.props.path = "C:\\audit\\" .. filename
+    ctx.files[ctx.props.path] = {is_file = true, size = 100, mtime = 1680}
+    ctx.props["track-list"] = {{type = "video"}}
+    ctx.props.duration, ctx.props["time-pos"], ctx.props.pause = 24, 0, false
+    ctx.hooks.on_load()
+    ctx.events["file-loaded"]()
+    if ctx.observations["idle-active"] then ctx.observations["idle-active"](nil, false) end
+end
+
+local function end_video(ctx, reason)
+    ctx.hooks.on_unload()
+    ctx.events["end-file"]({reason = reason})
 end
 
 local function load_source(name)
@@ -275,4 +326,70 @@ run("video border mode changes and persists independently of audio and seek pref
     check(c.writes.SkipSeconds == nil, "border option wrote another preference")
     c.observations["idle-active"](nil, true)
     check(c.props["options/border-background"] == "color", "idle background did not restore")
+end)
+
+run("subtitle picker rejects network paths and ignores results for a closed video", function()
+    local c = fresh()
+    load_source("main")
+    start_video(c, "Current.mkv")
+    c.messages["player-tracks"]()
+    c.choose(#c.track_menu.items)
+    local lookups = #c.lookups
+    c.callback(true, {status = 0, stdout = "M:\\outside.srt\r\n"})
+    check(#c.lookups == lookups and #c.commands == 0, "looked up a subtitle on a mapped drive")
+    c.messages["player-tracks"]()
+    c.choose(#c.track_menu.items)
+    end_video(c, "stop")
+    start_video(c, "Another.mkv")
+    c.files["C:\\audit\\Captions.srt"] = {is_file = true}
+    c.callback(true, {status = 0, stdout = "C:\\audit\\Captions.srt\r\n"})
+    check(#c.commands == 0, "added subtitles after changing video")
+    c.messages["player-tracks"]()
+    c.choose(#c.track_menu.items)
+    c.callback(true, {status = 0, stdout = "C:\\audit\\Captions.srt\r\n"})
+    check(c.commands[1][1] == "sub-add" and c.commands[1][3] == "cached", "local subtitles did not load")
+end)
+
+run("next video uses numerical ordering and only eligible local media", function()
+    local c = fresh()
+    load_source("main")
+    start_video(c, "Episode 2.mkv")
+    c.directory = {"Episode 50.mkv", "Episode 3.txt", "Episode 10.mkv", "Episode 2.mkv", "Episode 1.mkv"}
+    c.files["C:\\audit\\Episode 10.mkv"] = {is_file = true}
+    c.messages["player-next-video"]()
+    check(c.commands[1][2] == "C:\\audit\\Episode 10.mkv", "incorrect next episode")
+    end_video(c, "eof")
+    c.messages["player-next-video"]()
+    check(c.commands[2][2] == "C:\\audit\\Episode 10.mkv", "cannot advance after finishing an episode")
+end)
+
+run("resume survives an unopened prompt and clears after completion or opt-out", function()
+    local c = fresh()
+    load_source("main")
+    start_video(c, "Episode 2.mkv")
+    c.props["time-pos"] = 12.75
+    end_video(c, "quit")
+    local key, timestamp = next(c.positions)
+    check(key and #key == 16 and timestamp == 12750, "resume position was not recorded")
+
+    start_video(c, "Episode 2.mkv")
+    check(c.props.pause and c.track_menu.items[1] == "Resume at 0:12", "resume choice not shown")
+    end_video(c, "quit")
+    check(c.positions[key] == timestamp and c.props.pause == false, "abandoned prompt changed position or pause")
+
+    start_video(c, "Episode 2.mkv")
+    c.choose(1)
+    check(c.commands[1][3] == 12.75 and not c.props.pause, "resume did not seek and restore playback")
+    c.props["time-pos"] = 24
+    end_video(c, "eof")
+    check(next(c.positions) == nil, "finished video remained in resume history")
+
+    start_video(c, "Episode 2.mkv")
+    c.props["time-pos"] = 13
+    end_video(c, "stop")
+    c.messages["player-playback"]()
+    c.choose(3)
+    c.choose(2)
+    start_video(c, "Episode 2.mkv")
+    check(c.writes.RememberPositions == 0 and next(c.positions) == nil and not c.track_menu, "opt-out failed")
 end)
