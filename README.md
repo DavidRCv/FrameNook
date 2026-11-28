@@ -13,7 +13,7 @@ Double-click **Open Player.cmd** to open the player. Use **Open video**, the fol
 | Adjust volume | Drag the volume slider or press Up or Down. M or the speaker icon toggles mute. |
 | Audio and subtitles | A, T, or the caption icon opens the track picker. Choose a track with the mouse or arrow keys and Enter. |
 | Fullscreen | F, F11, or the fullscreen icon. Esc returns to the window. |
-| Settings | S or the gear. Choose a 5- or 10-second skip and drag the UI size slider from 80% to 150%. Tab chooses a setting, Left/Right adjusts it, and Esc closes the panel. |
+| Settings | S or the gear. Choose a 5- or 10-second skip and drag the UI size slider from 50% to 150%. Tab chooses a setting, Left/Right adjusts it, and Esc closes the panel. |
 
 ## UI behavior
 

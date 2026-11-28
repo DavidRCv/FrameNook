@@ -29,7 +29,7 @@ local function load_preferences()
     local section = wide("Playback")
     local keys = {skip = wide("SkipSeconds"), scale = wide("InterfaceScale")}
 
-    local preferences = {scale_min = 80, scale_max = 150, scale_step = 5}
+    local preferences = {scale_min = 50, scale_max = 150, scale_step = 5}
     local skip = win.GetPrivateProfileIntW(section, keys.skip, 10, filename)
     local scale = win.GetPrivateProfileIntW(section, keys.scale, 100, filename)
     preferences.skip = skip == 5 and 5 or 10
@@ -52,7 +52,7 @@ local preferences = load_preferences()
 local overlay = mp.create_osd_overlay("ass-events")
 local color = {white = "FAF7F4", soft = "E8DDD1", accent = "D8DEFC", shadow = "120D09", panel = "211C19"}
 local font = "Trebuchet MS"
-local icon_sizes = {play = 32, pause = 32, back = 29, forward = 29}
+local icon_sizes = {play = 32, pause = 32, back = 31, forward = 31}
 local control_sections = {"player-bottom", "player-open", "player-system", "player-settings-button", "player-settings"}
 local state = {
     idle = true, paused = false, fullscreen = false, maximized = false,
@@ -137,10 +137,20 @@ local function icon(name, x, y, size)
         polygon({-0.34,-0.43, -0.12,-0.43, -0.12,0.43, -0.34,0.43})
         polygon({0.12,-0.43, 0.34,-0.43, 0.34,0.43, 0.12,0.43})
     elseif name == "back" or name == "forward" then
-        local d = name == "back" and -1 or 1
-        arc(0, 0.04, 0.43, -192, -36, 0.075, d)
-        polygon({0.22*d,-0.20, 0.43*d,-0.11, 0.37*d,-0.33})
-        text(tostring(preferences.skip), x, y + 0.17 * size, size * 0.50, 5, color.white, 1)
+        local direction = name == "back" and -1 or 1
+        local radius, finish, weight = 0.37, 318, 0.066
+        local angle = math.rad(finish)
+        local nx, ny = math.cos(angle), math.sin(angle)
+        local tx, ty = -ny, nx
+        local tip_x, tip_y = nx * radius + tx * 0.08, ny * radius + ty * 0.08
+        arc(0, 0, radius, 35, finish, weight, direction)
+        stroke(nx * radius * direction, ny * radius, tip_x * direction, tip_y, weight)
+        for _, side in ipairs({-1, 1}) do
+            local tail_x = tip_x - tx * 0.18 + side * nx * 0.11
+            local tail_y = tip_y - ty * 0.18 + side * ny * 0.11
+            stroke(tail_x * direction, tail_y, tip_x * direction, tip_y, weight)
+        end
+        text(tostring(preferences.skip), x, y + 0.025 * size, size * 0.47, 5, color.white, 1)
     elseif name == "volume" or name == "mute" then
         polygon({-0.47,-0.14, -0.31,-0.14, -0.10,-0.34, -0.10,0.34, -0.31,0.14, -0.47,0.14})
         if name == "mute" then
