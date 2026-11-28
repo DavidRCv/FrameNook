@@ -1,7 +1,7 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$version = '1.0.0'
+$version = '1.0.1'
 $name = "FrameNook-$version-win-x64"
 $release = Join-Path $PSScriptRoot 'release'
 $folder = Join-Path $release $name
@@ -23,6 +23,7 @@ if (-not $studio) { throw 'Install the Visual Studio C++ x64 build tools and Win
 $build = Join-Path $release ('.build-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $build -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'launcher\FrameNook.cpp'), (Join-Path $PSScriptRoot 'launcher\FrameNook.rc') -Destination $build
+& (Join-Path $PSScriptRoot 'launcher\New-Icon.ps1') -Path (Join-Path $build 'FrameNook.ico')
 $existingVcVars = $env:FRAMENOOK_VCVARS
 $env:FRAMENOOK_VCVARS = Join-Path $studio 'VC\Auxiliary\Build\vcvars64.bat'
 Push-Location -LiteralPath $build

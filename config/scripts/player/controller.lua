@@ -5,6 +5,7 @@ local geometry = require("geometry")
 local view = require("view")
 local files = require("local_files")
 local menus = require("menus")
+local timeline_preview = require("timeline_preview")
 local clamp, hit, box = geometry.clamp, geometry.hit, geometry.box
 
 local overlay = mp.create_osd_overlay("ass-events")
@@ -182,7 +183,10 @@ end
 
 local function tick()
     local w, h = mp.get_osd_size()
-    if w < 1 or h < 1 then return end
+    if w < 1 or h < 1 then
+        timeline_preview.update(nil)
+        return
+    end
     local mouse = mp.get_property_native("mouse-pos", default_mouse)
     local over = mouse.hover and (hit(layout.bottom, mouse.x, mouse.y) or
         hit(layout.system, mouse.x, mouse.y) or hit(layout.open, mouse.x, mouse.y) or
@@ -190,10 +194,12 @@ local function tick()
     if mouse.hover and (mouse.x ~= state.x or mouse.y ~= state.y) then reveal() end
     set_state("x", mouse.x)
     set_state("y", mouse.y)
+    set_state("hover", mouse.hover)
     local awake = state.idle or state.paused or state.menu or state.settings or state.scrub ~= nil or state.drag_volume
         or over or mp.get_time() < state.reveal_until
     set_state("opacity", clamp(state.opacity + (awake and 0.20 or -0.13), 0, 1))
     if state.opacity == 0 then
+        timeline_preview.update(nil)
         if previous_frame ~= nil then
             overlay:remove()
             previous_frame = nil
@@ -205,10 +211,14 @@ local function tick()
 
     local resized = layout.w ~= w or layout.h ~= h
     -- Input and fade timing still use the regular tick. An unchanged scene never rebuilds its drawing.
-    if not dirty and not resized then return end
+    if not dirty and not resized then
+        timeline_preview.update(layout.preview)
+        return
+    end
     dirty = false
     local frame
     frame, layout = view.render(w, h, state, preferences)
+    timeline_preview.update(layout.preview)
     if resized or frame ~= previous_frame then
         overlay.res_x, overlay.res_y, overlay.data = w, h, frame
         overlay:update()

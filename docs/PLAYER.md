@@ -13,7 +13,9 @@ The Windows launcher starts bundled mpv with the configuration next to the execu
 | local_files.lua | Validates inputs, handles dropped paths, opens the Windows picker, and finds the next local video. |
 | menus.lua | Runs selection menus and maps playback options to mpv track, speed, timing, and chapter properties. |
 | resume.lua | Saves the playback position on unload and offers to resume unfinished videos. |
+| timeline_preview.lua | Requests one frame at a time from a separate process, caches recent frames, and draws the bitmap over the timeline. |
 | launcher/FrameNook.cpp | Starts the bundled executable and passes separately quoted local media arguments after the option separator. |
+| launcher/New-Icon.ps1 | Draws the resolution variants embedded in the executable's Windows icon resource. |
 
 ## Decisions
 
@@ -26,6 +28,8 @@ The Windows launcher starts bundled mpv with the configuration next to the execu
 - **Resume.** Capture the seek position before mpv unloads a video and use the end reason to clear completed videos. Ignore positions under five seconds or within five seconds of the end. Key the local INI by a hash of the path, size, and modification time. A resume prompt temporarily pauses playback and preserves the saved position if the user closes the player while it is open. Engine watch-later is turned off because FrameNook owns the prompt.
 - **Subtitle imports.** Reuse the video picker and drive checks. Capture the loaded video identity at picker launch and discard the result if playback changed before the dialog returned.
 - **Release layout.** The launcher passes the bundled engine an absolute configuration directory and quotes the arguments without passing them through a command shell. The release ZIP carries the executable, config/scripts, mpv, and its license. The user's profile and test fixtures stay outside the archive.
+- **Key repeat.** Left and Right use mpv's repeatable command prefix. The first tap uses the existing seek action. After 350 ms, mpv repeats it up to five times per second until release. [mpv input command prefixes](https://mpv.io/manual/stable/#input-command-prefixes)
+- **Timeline previews.** The normal overlay draws the timestamp. A separate invocation of the same mpv executable decodes one 192×108 frame from the already-validated local path, with configs, scripts, external references, audio, and subtitles disabled. Requests wait for a short hover, sample at half-second intervals, and keep up to six frames in memory. The player aborts pending work when hover ends or the video unloads. A 2.5-second worker timeout leaves the timestamp available. [mpv subprocess and bitmap overlay commands](https://mpv.io/manual/stable/#command-interface)
 
 ## Regression suite
 

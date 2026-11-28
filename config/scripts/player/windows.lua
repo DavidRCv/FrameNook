@@ -3,6 +3,10 @@ local ffi = require("ffi")
 ffi.cdef[[
     int __stdcall MultiByteToWideChar(unsigned int code_page, unsigned long flags,
         const char *text, int length, wchar_t *wide, int capacity);
+    int __stdcall WideCharToMultiByte(unsigned int code_page, unsigned long flags,
+        const wchar_t *wide, int length, char *text, int capacity,
+        const char *default_char, int *used_default);
+    unsigned long __stdcall GetModuleFileNameW(void *module, wchar_t *buffer, unsigned long capacity);
     unsigned int __stdcall GetDriveTypeW(const wchar_t *root);
     unsigned int __stdcall GetPrivateProfileIntW(const wchar_t *section, const wchar_t *key,
         int fallback, const wchar_t *filename);
@@ -29,6 +33,19 @@ end
 
 function windows.is_local_drive(root)
     return local_drive_types[kernel.GetDriveTypeW(wide(root))] == true
+end
+
+function windows.executable()
+    local capacity = 32768
+    local buffer = ffi.new("wchar_t[?]", capacity)
+    local length = kernel.GetModuleFileNameW(nil, buffer, capacity)
+    if length == 0 or length >= capacity then return end
+    local size = kernel.WideCharToMultiByte(65001, 0, buffer, length, nil, 0, nil, nil)
+    if size == 0 then return end
+    local text = ffi.new("char[?]", size)
+    if kernel.WideCharToMultiByte(65001, 0, buffer, length, text, size, nil, nil) == size then
+        return ffi.string(text, size)
+    end
 end
 
 function windows.ini(path, section)

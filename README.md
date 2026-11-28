@@ -11,7 +11,8 @@ In the source checkout, **Open Player.cmd** runs the development copy and **Open
 | Action | Control |
 | --- | --- |
 | Play or pause | Space or the center button |
-| Seek | Click or drag the timeline. Left/Right and the curved arrows jump by the interval in Settings. |
+| Seek | Click or drag the timeline. Tap Left/Right for one jump, or hold either key to repeat the chosen 5- or 10-second interval. The curved arrows also jump by that interval. |
+| Preview | Hover over the timeline for the target timestamp and a thumbnail. Click to jump there. |
 | Adjust volume | Drag the volume slider or press Up or Down. M or the speaker icon toggles mute. |
 | Audio and subtitles | A, T, or the caption icon opens the track picker. Choose an embedded track, turn captions off, or use **Add subtitle file** to load a local SRT, ASS, SSA, or VTT. |
 | Playback options | P or **Settings → Playback**. Set the speed, adjust subtitle timing in 100 ms steps, jump to an embedded chapter, or choose preferred audio and subtitle languages. |
@@ -29,6 +30,8 @@ The picture fills the playback area with its original aspect ratio. Pointer move
 
 The controls fade after about two seconds of uninterrupted viewing. They stay visible while paused, scrubbing, hovering over the controls, or using the settings or track menu. The open and window controls follow the same fade. UI size changes live and adapts to fit small windows. The default skip and size are 10 seconds and 100%.
 
+The timeline shows the timestamp as soon as you hover. A thumbnail follows after a short pause. If a video takes too long to decode a thumbnail, the timestamp remains visible and the timeline still seeks normally.
+
 **Borders** offers Dark, pure Black (#000000), and Ambient. Ambient uses a live blur from the video to fill the space around the picture. The setting applies to letterboxing and pillarboxing made by the player. A video that fits the window already uses the available space. The player saves these preferences in its local config directory.
 
 The picker accepts common video extensions, including MP4, MKV, MOV, AVI, and WebM. The playback guard checks for a local drive and a video track. Streaming, network browsing, casting, and recording are outside the UI.
@@ -38,6 +41,8 @@ The picker accepts common video extensions, including MP4, MKV, MOV, AVI, and We
 Run **Install Runtime.ps1** from PowerShell to fetch the pinned mpv 0.42.0 Windows x64 release into the checkout. The script compares the download against the release SHA-256. The launcher reads this checkout's mpv configuration. To regenerate the demo, run **New Demo Clip.ps1** with FFmpeg on PATH.
 
 Run **Build Release.ps1** with Visual Studio C++ x64 Build Tools and a Windows SDK installed. It verifies the runtime hash, builds the launcher, and assembles the portable folder and ZIP under the ignored release directory. The archive starts with a fresh local profile. To carry over existing development preferences, copy the development config/player-settings.ini into the package's config directory before opening FrameNook.
+
+When upgrading from a previous portable release, copy its config/player-settings.ini into the new config directory to keep your settings and saved playback positions.
 
 Development and playback artifacts live under the ignored runtime and artifacts directories. Keep personal videos outside the repo.
 

@@ -86,6 +86,29 @@ function view.render(w, h, state, preferences)
             rect(slider_x, row - s, slider_width * value, 2 * s, color.soft, 1)
             circle(slider_x + slider_width * value, row, 3 * s, color.white, 1)
         end
+
+        local hovering = state.hover and hit(layout.seek, state.x, state.y)
+        local target = state.scrub or (hovering and clamp((state.x - edge) / rail_width, 0, 1))
+        if target and duration > 0 and not state.settings and not state.menu and not state.drag_volume then
+            local pointer_x = edge + rail_width * target
+            local label_y = timeline_y - 53 * s
+            local stamp = time_string(duration * target)
+            local half = (12 + #stamp * 4.1) * s
+            local label_x = clamp(pointer_x, half + 5 * s, w - half - 5 * s)
+            rect(pointer_x - 0.5 * s, timeline_y - 4 * s, s, 8 * s, color.white, 0.9)
+            rounded_rect(label_x - half, label_y - 12 * s, 2 * half, 24 * s, 6 * s, color.panel, 0.96)
+            text(stamp, label_x, label_y, 15 * s, 5, color.white, 1)
+
+            local image_width = math.floor(176 * s + 0.5)
+            local image_height = math.floor(image_width * 9 / 16 + 0.5)
+            if image_width >= 48 then
+                layout.preview = {
+                    x = math.floor(clamp(pointer_x - image_width / 2, 5 * s, w - image_width - 5 * s) + 0.5),
+                    y = math.floor(label_y - 17 * s - image_height + 0.5), w = image_width, h = image_height,
+                    seconds = duration * target, duration = duration,
+                }
+            end
+        end
     end
 
     local function draw_top()

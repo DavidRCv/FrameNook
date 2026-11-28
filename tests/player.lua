@@ -2,7 +2,7 @@ local modules_path = arg[1] or "config/scripts/player"
 package.path = modules_path .. "/?.lua;" .. package.path
 local module_names = {
     "main", "controller", "local_files", "menus", "resume", "view", "drawing",
-    "icons", "borders", "geometry", "preferences", "windows",
+    "icons", "borders", "geometry", "preferences", "windows", "timeline_preview",
 }
 
 local function check(condition, message)
@@ -25,6 +25,7 @@ local function fresh()
         writes = {}, lookups = {}, overlay_updates = 0, escapes = 0, enabled = {}, areas = {},
         w = 1120, h = 630, time = 0, mouse = {x = -1, y = -1, hover = false},
         files = {}, saved = {}, positions = {}, bindings = {}, drives = {["C:\\"] = 3, ["M:\\"] = 4},
+        thumbnails = {}, drawn = {}, aborted = {},
     }
     local callbacks, event_order = {}, 0
     local mp = {}
@@ -74,11 +75,18 @@ local function fresh()
             return command[2]
         end
         if command[1] == "expand-path" then return "C:/audit/player-settings.ini" end
+        if command[1] == "overlay-add" then ctx.drawn[#ctx.drawn + 1] = command end
     end
     mp.command_native_async = function(command, callback)
+        if command.capture_size then
+            local id = #ctx.thumbnails + 1
+            ctx.thumbnails[id] = {command = command, done = callback}
+            return id
+        end
         ctx.picker_requests = (ctx.picker_requests or 0) + 1
         ctx.callback = callback
     end
+    mp.abort_async_command = function(id) ctx.aborted[#ctx.aborted + 1] = id end
     mp.create_osd_overlay = function() return overlay end
     mp.set_key_bindings = function(bindings, name) ctx.bindings[name] = bindings end
     mp.set_mouse_area = function(x, y, right, bottom, name) ctx.areas[name] = {x, y, right, bottom} end
@@ -106,6 +114,14 @@ local function fresh()
             return #value + 1
         end,
         GetDriveTypeW = function(root) return ctx.drives[root.value] or 1 end,
+        GetModuleFileNameW = function(_, result)
+            result.value = "C:\\audit\\runtime\\mpv.exe"
+            return #result.value
+        end,
+        WideCharToMultiByte = function(_, _, value, length, result)
+            if result then result.value = value.value end
+            return length
+        end,
         GetPrivateProfileIntW = function(section, key, fallback)
             local store = section.value == "Resume" and ctx.positions or ctx.saved
             return store[key.value] or fallback
@@ -141,6 +157,9 @@ local function fresh()
         cdef = function() end,
         new = function() return {} end,
         load = function() return windows end,
+        string = function(buffer) return buffer.value end,
+        copy = function() end,
+        cast = function() return "cdata<void *>: 0x1000" end,
     }
     return ctx
 end
@@ -392,4 +411,65 @@ run("resume survives an unopened prompt and clears after completion or opt-out",
     c.choose(2)
     start_video(c, "Episode 2.mkv")
     check(c.writes.RememberPositions == 0 and next(c.positions) == nil and not c.track_menu, "opt-out failed")
+end)
+
+run("timeline hover shows the timestamp before requesting a frame", function()
+    local c = fresh()
+    load_source("main")
+    start_video(c, "Scene.mkv")
+    c.props.vid = 1
+    c.observations.duration(nil, 24)
+    c.mouse = {x = 560, y = 550, hover = true}
+    c.tick()
+    check(c.overlay.data:find("}0:12", 1, true), "preview timestamp was not visible")
+    check(#c.thumbnails == 0, "thumbnail started without a dwell")
+    c.time = .2
+    c.tick()
+    local request = c.thumbnails[1]
+    check(request and request.command.playback_only, "no thumbnail request")
+    local args = request.command.args
+    check(args[1] == "C:\\audit\\runtime\\mpv.exe" and args[#args - 1] == "--"
+        and args[#args] == c.props.path, "wrong engine or media path")
+    check(table.concat(args, " "):find("--start=12", 1, true), "hover mapped to the wrong frame")
+    request.done(true, {status = 0, stdout = string.rep("\0", 192 * 108 * 4)})
+    c.tick()
+    check(#c.drawn == 1 and c.drawn[1][6] == 0, "valid frame not rendered")
+    c.tick()
+    check(#c.drawn == 1, "unchanged preview was resubmitted")
+    c.mouse.hover = false
+    c.tick()
+    check(c.commands[#c.commands][1] == "overlay-remove", "frame remained after losing hover")
+    check(not c.overlay.data:find("}0:12", 1, true), "timestamp remained after losing hover")
+end)
+
+run("timeline requests are bounded, stale jobs are discarded, and malformed frames fall back", function()
+    local c = fresh()
+    load_source("main")
+    start_video(c, "First.mkv")
+    c.props.vid = 1
+    local preview = require("timeline_preview")
+    local region = {x = 20, y = 20, w = 176, h = 99, seconds = 6, duration = 24}
+    preview.update(region)
+    c.time = .2
+    preview.update(region)
+    region.seconds = 15
+    c.time = .5
+    preview.update(region)
+    check(#c.thumbnails == 1, "more than one process in flight")
+    c.time = 3
+    preview.update(region)
+    check(#c.aborted == 1 and c.aborted[1] == 1, "timed-out job did not stop")
+    end_video(c, "stop")
+    check(#c.aborted == 1, "already canceled job was canceled twice")
+    start_video(c, "Second.mkv")
+    c.thumbnails[1].done(true, {status = 0, stdout = string.rep("\0", 192 * 108 * 4)})
+    preview.update(region)
+    c.time = 3.2
+    preview.update(region)
+    local latest = c.thumbnails[2]
+    check(latest and latest.command.args[#latest.command.args] == c.props.path, "wrong media on retry")
+    latest.done(true, {status = 0, stdout = "short frame"})
+    c.time = 4
+    preview.update(region)
+    check(#c.drawn == 0 and #c.thumbnails == 2, "unexpected render or keep retrying on bad data")
 end)
