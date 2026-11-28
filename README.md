@@ -8,15 +8,18 @@ Double-click **Open Player.cmd** to open the player. Use **Open video**, the fol
 
 | Action | Control |
 | --- | --- |
-| Play or pause | Space or the play button |
-| Seek | Click or drag the timeline. The arrow keys jump five seconds and the on-screen arrows jump ten. |
+| Play or pause | Space or the center button |
+| Seek | Click or drag the timeline. Left/Right and the curved arrows jump by the interval in Settings. |
 | Adjust volume | Drag the volume slider or press Up or Down. M or the speaker icon toggles mute. |
 | Audio and subtitles | A, T, or the caption icon opens the track picker. Choose a track with the mouse or arrow keys and Enter. |
 | Fullscreen | F, F11, or the fullscreen icon. Esc returns to the window. |
+| Settings | S or the gear. Choose a 5- or 10-second skip and drag the UI size slider from 80% to 150%. Tab chooses a setting, Left/Right adjusts it, and Esc closes the panel. |
 
 ## UI behavior
 
-The picture fills the playback area with its original aspect ratio. Pointer movement reveals a thin timeline, file name, time, and a single row of playback controls over a translucent gradient. The controls fade after about two seconds of uninterrupted viewing. They stay visible while paused, scrubbing, hovering over the controls, or selecting an audio or subtitle track. The open and window controls follow the same fade. The empty window offers a single open action.
+The picture fills the playback area with its original aspect ratio. Pointer movement reveals a thin timeline, file name, time, and centered playback controls over a translucent gradient. Trebuchet MS is used for interface text and timecodes. The speaker adds waves as volume rises, shows the bare speaker at zero volume, and displays an X while muted.
+
+The controls fade after about two seconds of uninterrupted viewing. They stay visible while paused, scrubbing, hovering over the controls, or using the settings or track menu. The open and window controls follow the same fade. UI size changes live and adapts to fit small windows. The player keeps both preferences in its local config directory and defaults to 10 seconds and 100%.
 
 The picker accepts common video extensions, including MP4, MKV, MOV, AVI, and WebM. The prototype accepts files through a drive-letter path, checks that they contain a video track, and exposes playback controls for local viewing. Streaming, network browsing, casting, and recording are outside the UI.
 

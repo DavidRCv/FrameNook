@@ -1,4 +1,5 @@
 /runtime/
 /artifacts/
 /mpv-*.zip
+/config/player-settings.ini
 /docs/local/
