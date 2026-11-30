@@ -25,7 +25,7 @@ local function fresh()
         writes = {}, lookups = {}, overlay_updates = 0, escapes = 0, enabled = {}, areas = {},
         w = 1120, h = 630, time = 0, mouse = {x = -1, y = -1, hover = false},
         files = {}, saved = {}, positions = {}, bindings = {}, drives = {["C:\\"] = 3, ["M:\\"] = 4},
-        thumbnails = {}, drawn = {}, aborted = {},
+        thumbnails = {}, drawn = {}, aborted = {}, copies = {}, timers = {},
     }
     local callbacks, event_order = {}, 0
     local mp = {}
@@ -93,6 +93,16 @@ local function fresh()
     mp.enable_key_bindings = function(name) ctx.enabled[name] = true end
     mp.disable_key_bindings = function(name) ctx.enabled[name] = nil end
     mp.add_periodic_timer = function(interval, fn) ctx.interval, ctx.tick = interval, fn end
+    mp.add_timeout = function(interval, fn)
+        local timer = {active = true, interval = interval}
+        function timer:kill() self.active = false end
+        function timer:resume() self.active = true end
+        function timer:fire()
+            if self.active then self.active = false; fn() end
+        end
+        ctx.timers[#ctx.timers + 1] = timer
+        return timer
+    end
 
     local utils = {
         getenv = os.getenv,
@@ -158,7 +168,7 @@ local function fresh()
         new = function() return {} end,
         load = function() return windows end,
         string = function(buffer) return buffer.value end,
-        copy = function() end,
+        copy = function(_, bytes) ctx.copies[#ctx.copies + 1] = bytes:sub(1, 1) end,
         cast = function() return "cdata<void *>: 0x1000" end,
     }
     return ctx
@@ -413,7 +423,7 @@ run("resume survives an unopened prompt and clears after completion or opt-out",
     check(c.writes.RememberPositions == 0 and next(c.positions) == nil and not c.track_menu, "opt-out failed")
 end)
 
-run("timeline hover shows the timestamp before requesting a frame", function()
+run("timeline hover shows the timestamp and starts the first request immediately", function()
     local c = fresh()
     load_source("main")
     start_video(c, "Scene.mkv")
@@ -422,11 +432,8 @@ run("timeline hover shows the timestamp before requesting a frame", function()
     c.mouse = {x = 560, y = 550, hover = true}
     c.tick()
     check(c.overlay.data:find("}0:12", 1, true), "preview timestamp was not visible")
-    check(#c.thumbnails == 0, "thumbnail started without a dwell")
-    c.time = .2
-    c.tick()
     local request = c.thumbnails[1]
-    check(request and request.command.playback_only, "no thumbnail request")
+    check(request and request.command.playback_only, "no immediate thumbnail request")
     local args = request.command.args
     check(args[1] == "C:\\audit\\runtime\\mpv.exe" and args[#args - 1] == "--"
         and args[#args] == c.props.path, "wrong engine or media path")
@@ -440,6 +447,64 @@ run("timeline hover shows the timestamp before requesting a frame", function()
     c.tick()
     check(c.commands[#c.commands][1] == "overlay-remove", "frame remained after losing hover")
     check(not c.overlay.data:find("}0:12", 1, true), "timestamp remained after losing hover")
+end)
+
+run("moving hover keeps the current image and decodes the newest target with no backlog", function()
+    local c = fresh()
+    load_source("main")
+    start_video(c, "Moving.mkv")
+    c.props.vid = 1
+    local preview = require("timeline_preview")
+    local region = {x = 20, y = 20, w = 176, h = 99, seconds = 6, duration = 24}
+    local function move(time, seconds)
+        c.time, region.seconds, region.x = time, seconds, seconds * 8
+        preview.update(region)
+    end
+    local function deliver(index, marker)
+        c.thumbnails[index].done(true, {status = 0, stdout = marker:rep(192 * 108 * 4)})
+    end
+    local function requested(index, seconds)
+        return table.concat(c.thumbnails[index].command.args, " "):find("--start=" .. seconds .. " ", 1, true)
+    end
+    move(0, 6)
+    deliver(1, "a")
+    move(.05, 7)
+    check(#c.thumbnails == 1 and #c.drawn == 1 and c.drawn[1][3] == 56, "fallback missing or worker not rate limited")
+    move(.13, 9)
+    move(.15, 12)
+    move(.25, 16)
+    check(#c.thumbnails == 2 and requested(2, 9), "pointer movement queued old targets")
+    deliver(2, "b")
+    move(.28, 18)
+    check(#c.thumbnails == 3 and requested(3, 18) and c.copies[#c.copies] == "b", "preview did not refresh during movement")
+    move(.30, 6)
+    deliver(3, "c")
+    preview.update(region)
+    check(c.copies[#c.copies] == "a", "late decode displaced the cached cursor match")
+    check(#c.commands == 0, "moving pointer removed the bitmap")
+    preview.update(nil)
+    check(c.commands[1][1] == "overlay-remove", "leaving the rail kept the bitmap")
+end)
+
+run("volume restores zero, defaults to 50, and debounces and flushes real changes", function()
+    local c = fresh()
+    load_source("main")
+    check(c.props.volume == 50, "missing volume should start at 50")
+    c = fresh()
+    c.saved.Volume = 0
+    load_source("main")
+    check(c.props.volume == 0, "zero was not restored")
+    local timer = c.timers[1]
+    check(not timer.active and c.writes.Volume == nil, "startup tried to save the profile")
+    c.observations.volume(nil, 42)
+    c.observations.volume(nil, 37.2)
+    check(timer.active and c.writes.Volume == nil, "volume writes were not delayed")
+    timer:fire()
+    check(c.writes.Volume == 37, "settled volume was not saved")
+    c.props.volume = 0
+    c.observations.volume(nil, 0)
+    c.events.shutdown()
+    check(c.writes.Volume == 0 and not timer.active, "shutdown did not flush changed volume")
 end)
 
 run("timeline requests are bounded, stale jobs are discarded, and malformed frames fall back", function()

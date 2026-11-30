@@ -13,7 +13,7 @@ In the source checkout, **Open Player.cmd** runs the development copy and **Open
 | Play or pause | Space or the center button |
 | Seek | Click or drag the timeline. Tap Left/Right for one jump, or hold either key to repeat the chosen 5- or 10-second interval. The curved arrows also jump by that interval. |
 | Preview | Hover over the timeline for the target timestamp and a thumbnail. Click to jump there. |
-| Adjust volume | Drag the volume slider or press Up or Down. M or the speaker icon toggles mute. |
+| Adjust volume | Drag the volume slider, or tap Up or Down to change volume by 5 percentage points. Hold either key to repeat. M or the speaker icon toggles mute. |
 | Audio and subtitles | A, T, or the caption icon opens the track picker. Choose an embedded track, turn captions off, or use **Add subtitle file** to load a local SRT, ASS, SSA, or VTT. |
 | Playback options | P or **Settings → Playback**. Set the speed, adjust subtitle timing in 100 ms steps, jump to an embedded chapter, or choose preferred audio and subtitle languages. |
 | Next video | N or **Next video in this folder**. Numbered videos sort numerically. This also works when a video finishes and the player returns to idle. |
@@ -24,13 +24,15 @@ Playback speed and subtitle timing reset when a different video opens. Preferred
 
 FrameNook remembers positions by default. When you reopen an unfinished video with a saved position, it offers **Resume** or **Start over**. Position history lives in the local profile and clears when you turn **Remember positions** off in the Playback menu.
 
+FrameNook restores the last volume when it starts. A profile without a saved volume starts at 50%.
+
 ## UI behavior
 
 The picture fills the playback area with its original aspect ratio. Pointer movement reveals a thin timeline, file name, time, and centered playback controls over a translucent gradient. Trebuchet MS is used for interface text and timecodes. The speaker adds waves as volume rises, shows the bare speaker at zero volume, and displays an X while muted.
 
 The controls fade after about two seconds of uninterrupted viewing. They stay visible while paused, scrubbing, hovering over the controls, or using the settings or track menu. The open and window controls follow the same fade. UI size changes live and adapts to fit small windows. The default skip and size are 10 seconds and 100%.
 
-The timeline shows the timestamp as soon as you hover. A thumbnail follows after a short pause. If a video takes too long to decode a thumbnail, the timestamp remains visible and the timeline still seeks normally.
+The timeline shows the timestamp as soon as you hover and requests a thumbnail right away. The nearest available thumbnail stays visible while you move and updates as frames arrive. Thumbnail timing depends on how quickly the video can be decoded.
 
 **Borders** offers Dark, pure Black (#000000), and Ambient. Ambient uses a live blur from the video to fill the space around the picture. The setting applies to letterboxing and pillarboxing made by the player. A video that fits the window already uses the available space. The player saves these preferences in its local config directory.
 

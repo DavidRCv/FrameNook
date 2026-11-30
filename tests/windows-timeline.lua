@@ -44,7 +44,7 @@ local function cursor(target)
     local w, h = mp.get_osd_size()
     local scale = math.min(math.max(0.57, math.min(1.85, w / 900, h / 520)), w / 500, h / 310)
     local edge = 35 * scale
-    local x = math.ceil(edge + (w - 2 * edge) * target / 130)
+    local x = math.ceil(edge + (w - 2 * edge) * target / mp.get_property_number("duration"))
     local y = math.floor(h - 66 * scale)
     mp.commandv("mouse", x, y)
     return x, y, math.floor(y - 119.5 * scale)
@@ -91,7 +91,8 @@ local function run()
     local x, rail, sample = cursor(60)
     check(expect_preview(x, sample, "green"), "hover draws the frame from 1:00")
     check(math.abs(pos() - 8) < 0.1, "hover leaves playback position alone")
-    mp.commandv("screenshot-to-file", "artifacts/v1.0.1/timeline-preview.png", "window")
+    local capture = os.getenv("FRAMENOOK_TIMELINE_CAPTURE")
+    if capture then mp.commandv("screenshot-to-file", capture, "window") end
     x, rail, sample = cursor(105)
     check(expect_preview(x, sample, "blue"), "moving along the timeline updates the preview")
     mp.commandv("mouse", x, rail - 220)
@@ -115,6 +116,25 @@ local function run()
     end
 end
 
+-- Use a 24-second fixture showing red, green, and blue for eight seconds each.
+local function sweep()
+    seek(2)
+    local x, _, sample = cursor(10)
+    check(expect_preview(x, sample, "green"), "first hover loads the green frame")
+    local start = mp.get_time()
+    local blue_after
+    for i = 0, 19 do
+        x, _, sample = cursor(16.5 + i * 0.35)
+        wait(0.07)
+        local image = color(x, sample)
+        assert(image == "green" or image == "blue", "preview blanked during sweep at step " .. i)
+        if image == "blue" and not blue_after then blue_after = mp.get_time() - start end
+    end
+    check(blue_after ~= nil, "the new frame appears while the pointer is still moving")
+    mp.msg.info(string.format("Preview caught up during sweep in %.0f ms", 1000 * blue_after))
+    check(math.abs(pos() - 2) < 0.1, "sweeping does not seek playback")
+end
+
 local function advance()
     local ok, delay = coroutine.resume(current)
     if not ok then
@@ -129,7 +149,7 @@ end
 
 mp.register_event("file-loaded", function()
     if current then return end
-    current = coroutine.create(run)
+    current = coroutine.create(os.getenv("FRAMENOOK_TIMELINE_SWEEP") == "1" and sweep or run)
     mp.add_timeout(0.8, advance)
 end)
 mp.add_timeout(25, function() mp.commandv("quit", 2) end)

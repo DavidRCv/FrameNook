@@ -6,13 +6,14 @@ local windows = require("windows")
 local preview = {}
 local width, height, overlay_id = 192, 108, 31
 local byte_count = width * height * 4
-local debounce, timeout = 0.12, 2.5
+local request_interval, timeout = 0.12, 2.5
 local fit = "scale=192:108:force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1," ..
     "pad=192:108:(ow-iw)/2:(oh-ih)/2,drawbox=color=white@0.7:t=1,format=bgr24,format=bgra"
 local rotations = {[90] = "transpose=clock,", [180] = "hflip,vflip,", [270] = "transpose=cclock,"}
 
-local executable, pixels
-local video, track, rotation, wanted, wanted_since, requested
+local executable, pixels, uploaded_frame
+local video, track, rotation, wanted, requested
+local next_request_at = 0
 local job, visible
 local cache = {}
 local cache_order = {}
@@ -35,11 +36,13 @@ function preview.reset()
     hide()
     abort()
     video, track, rotation, wanted, requested = nil, nil, nil, nil, nil
+    next_request_at, uploaded_frame = 0, nil
     cache, cache_order = {}, {}
 end
 
 local function start(path, key, now)
     requested = key
+    next_request_at = now + request_interval
     executable = executable or windows.executable()
     if not executable then return end
 
@@ -62,7 +65,7 @@ local function start(path, key, now)
         if running.aborted or not success or not result or result.status ~= 0 then return end
         local frame = result.stdout
         if type(frame) ~= "string" or #frame ~= byte_count then return end
-        cache[key] = frame
+        cache[key] = {data = frame}
         cache_order[#cache_order + 1] = key
         if #cache_order > 6 then cache[table.remove(cache_order, 1)] = nil end
     end)
@@ -70,17 +73,33 @@ local function start(path, key, now)
 end
 
 local function draw(region, frame)
-    local key = string.format("%s:%d:%d:%d:%d", wanted, region.x, region.y, region.w, region.h)
-    if visible == key then return end
+    if visible and visible.frame == frame and visible.x == region.x and visible.y == region.y
+        and visible.w == region.w and visible.h == region.h then return end
     pixels = pixels or ffi.new("uint8_t[?]", byte_count)
-    ffi.copy(pixels, frame, byte_count)
+    if uploaded_frame ~= frame then
+        ffi.copy(pixels, frame.data, byte_count)
+        uploaded_frame = frame
+    end
     -- overlay-add copies this fixed-size buffer before returning.
     local address = tostring(ffi.cast("void *", pixels)):match("0x[%da-fA-F]+")
     local _, why = mp.command_native({
         "overlay-add", overlay_id, region.x, region.y, "&" .. address,
         0, "bgra", width, height, width * 4, region.w, region.h,
     })
-    if not why then visible = key end
+    if not why then
+        visible = {frame = frame, x = region.x, y = region.y, w = region.w, h = region.h}
+    end
+end
+
+local function nearest_frame(key)
+    if cache[key] then return cache[key] end
+    local frame, distance = nil, math.huge
+    -- Keep the closest available image while the decoder catches up to the cursor.
+    for _, time in ipairs(cache_order) do
+        local gap = math.abs(key - time)
+        if gap <= distance then frame, distance = cache[time], gap end
+    end
+    return frame
 end
 
 function preview.update(region)
@@ -104,13 +123,12 @@ function preview.update(region)
     local seconds = math.min(region.seconds, math.max(0, region.duration - 0.15))
     local key = math.floor(seconds * 2) / 2
     if wanted ~= key then
-        wanted, wanted_since, requested = key, now, nil
-        hide()
+        wanted, requested = key, nil
     end
     if job and now >= job.deadline then abort() end
-    if cache[key] then
-        draw(region, cache[key])
-    elseif not job and requested ~= key and now - wanted_since >= debounce then
+    local frame = nearest_frame(key)
+    if frame then draw(region, frame) end
+    if not cache[key] and not job and requested ~= key and now >= next_request_at then
         start(current.path, key, now)
     end
 end

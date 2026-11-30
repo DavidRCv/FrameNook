@@ -1,4 +1,4 @@
-FrameNook 1.0.1 for Windows x64
+FrameNook 1.0.2 for Windows x64
 
 Extract the entire folder to a location you can write to, then open FrameNook.exe.
 You can drag a local video into the window or use Ctrl+O. To open a video from
@@ -10,6 +10,7 @@ S opens Settings, including UI size and video borders.
 F toggles fullscreen. Escape exits fullscreen or dismisses a menu.
 Hold Left or Right to repeat the chosen skip interval. Hover over the timeline
 for a timestamp and a frame preview.
+Hold Up or Down to change volume in 5-point steps. FrameNook remembers your level.
 
 Settings and optional resume positions live in config/player-settings.ini.
 Turning off Remember positions clears the saved positions.

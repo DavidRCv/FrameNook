@@ -12,7 +12,7 @@ local overlay = mp.create_osd_overlay("ass-events")
 local control_sections = {"player-bottom", "player-open", "player-system", "player-settings-button", "player-settings"}
 local state = {
     idle = true, paused = false, fullscreen = false, maximized = false,
-    opacity = 1, reveal_until = 0, menu = false, volume = 100, mute = false,
+    opacity = 1, reveal_until = 0, menu = false, volume = preferences.volume, mute = false,
     filename = "Video", duration = 0, current = 0, x = -1, y = -1,
 }
 local default_mouse = {x = -1, y = -1, hover = false}
@@ -47,7 +47,7 @@ local function seek(seconds)
 end
 
 local function change_volume(step)
-    if not state.settings then mp.commandv("no-osd", "add", "volume", step) end
+    if not state.settings and not state.menu then mp.commandv("no-osd", "add", "volume", step) end
     reveal()
 end
 
@@ -340,7 +340,6 @@ end
 observe("pause", "bool", "paused", false, true)
 observe("fullscreen", "bool", "fullscreen", false, true)
 observe("window-maximized", "bool", "maximized", false, true)
-observe("volume", "number", "volume", 100)
 observe("mute", "bool", "mute", false)
 observe("duration", "number", "duration", 0)
 observe("time-pos", "number", "current", 0)
@@ -367,6 +366,33 @@ mp.register_script_message("player-playback", playback_menu)
 mp.register_script_message("player-next-video", function()
     if not state.menu and not state.settings then files.next_video() end
 end)
-mp.register_event("shutdown", finish_scale_drag)
+local function volume_percent(value)
+    return math.floor(clamp(value, 0, 100) + 0.5)
+end
+
+local function save_volume()
+    local percent = volume_percent(state.volume)
+    local saved = preferences.volume
+    if percent == saved then return end
+    preferences.volume = percent
+    if not preferences.save("volume") then preferences.volume = saved end
+end
+
+mp.set_property_number("volume", preferences.volume)
+local volume_timer = mp.add_timeout(0.4, save_volume)
+volume_timer:kill()
+mp.observe_property("volume", "number", function(_, value)
+    if value == nil or state.volume == value then return end
+    set_state("volume", value)
+    volume_timer:kill()
+    if volume_percent(value) ~= preferences.volume then volume_timer:resume() end
+end)
+
+mp.register_event("shutdown", function()
+    finish_scale_drag()
+    volume_timer:kill()
+    state.volume = mp.get_property_number("volume", state.volume)
+    save_volume()
+end)
 mp.register_script_message("player-tracks", track_menu)
 mp.add_periodic_timer(1 / 30, tick)
