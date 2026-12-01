@@ -6,6 +6,8 @@ A portable Windows x64 player for local videos. The interface is an original Lua
 
 Extract the release ZIP into a folder you can write to and double-click **FrameNook.exe**. Use **Open video**, the folder icon, Ctrl+O, or drag a local video into the window. From File Explorer you can also choose **Open with** and browse to FrameNook.exe.
 
+FrameNook 1.0.3 keeps one player window per Windows session. Opening a video from Explorer again replaces playback in that window. Opening FrameNook without a file brings the current player forward. If Windows prevents it from taking focus, its taskbar button flashes.
+
 In the source checkout, **Open Player.cmd** runs the development copy and **Open Demo.cmd** plays the generated 24-second demo.
 
 | Action | Control |
@@ -17,6 +19,7 @@ In the source checkout, **Open Player.cmd** runs the development copy and **Open
 | Audio and subtitles | A, T, or the caption icon opens the track picker. Choose an embedded track, turn captions off, or use **Add subtitle file** to load a local SRT, ASS, SSA, or VTT. |
 | Playback options | P or **Settings → Playback**. Set the speed, adjust subtitle timing in 100 ms steps, jump to an embedded chapter, or choose preferred audio and subtitle languages. |
 | Next video | N or **Next video in this folder**. Numbered videos sort numerically. This also works when a video finishes and the player returns to idle. |
+| Browse this folder | B or **Playback → Browse videos in this folder**. The current video is selected. Use the Up and Down keys and Enter. You can still browse after a video finishes. |
 | Fullscreen | F, F11, or the fullscreen icon. Esc returns to the window. |
 | Settings | S or the gear. Choose the skip interval, UI size from 50% to 150%, and video borders. Tab chooses a setting, Left/Right adjusts it, and Esc closes the panel. |
 
@@ -43,6 +46,8 @@ The picker accepts common video extensions, including MP4, MKV, MOV, AVI, and We
 Run **Install Runtime.ps1** from PowerShell to fetch the pinned mpv 0.42.0 Windows x64 release into the checkout. The script compares the download against the release SHA-256. The launcher reads this checkout's mpv configuration. To regenerate the demo, run **New Demo Clip.ps1** with FFmpeg on PATH.
 
 Run **Build Release.ps1** with Visual Studio C++ x64 Build Tools and a Windows SDK installed. It verifies the runtime hash, builds the launcher, and assembles the portable folder and ZIP under the ignored release directory. The archive starts with a fresh local profile. To carry over existing development preferences, copy the development config/player-settings.ini into the package's config directory before opening FrameNook.
+
+**Open Player.cmd** builds the development launcher on its first run. Run **Build Release.ps1 -LauncherOnly** after changing the native launcher in the source checkout.
 
 When upgrading from a previous portable release, copy its config/player-settings.ini into the new config directory to keep your settings and saved playback positions.
 

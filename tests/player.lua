@@ -392,6 +392,37 @@ run("next video uses numerical ordering and only eligible local media", function
     check(c.commands[2][2] == "C:\\audit\\Episode 10.mkv", "cannot advance after finishing an episode")
 end)
 
+run("folder picker keeps the current episode selected and reopens after EOF", function()
+    local c = fresh()
+    load_source("main")
+    start_video(c, "Episode 2.mkv")
+    c.directory = {"Episode 10.mkv", "notes.txt", "Episode 2.mkv", "Episode 1.mp4"}
+    c.files["C:\\audit\\Episode 10.mkv"] = {is_file = true}
+    c.messages["player-browse-folder"]()
+    check(c.track_menu.default_item == 2, "the current episode is not selected")
+    check(#c.track_menu.items == 3 and c.track_menu.items[1] == "Episode 1.mp4" and
+        c.track_menu.items[2] == "Episode 2.mkv  (current video)" and
+        c.track_menu.items[3] == "Episode 10.mkv", "wrong eligible episode order")
+    end_video(c, "eof")
+    check(#c.commands == 0, "a closing menu opened a video")
+    c.messages["player-browse-folder"]()
+    c.choose(3)
+    check(c.commands[1][2] == "C:\\audit\\Episode 10.mkv", "cannot select an episode after EOF")
+end)
+
+run("another launch replaces playback with the first valid local file", function()
+    local c = fresh()
+    load_source("main")
+    c.files["C:\\audit\\Episode 10.mkv"] = {is_file = true}
+    c.files["C:\\audit\\Episode 20.mkv"] = {is_file = true}
+    c.messages["launcher-open-videos"]("M:\\outside.mkv", "https://example.org/movie.mp4")
+    check(#c.commands == 0 and #c.lookups == 0, "a disallowed path interrupted playback")
+    c.messages["launcher-open-videos"]("M:\\outside.mkv", "C:\\audit\\Episode 10.mkv",
+        "C:\\audit\\Episode 20.mkv")
+    check(#c.commands == 2 and c.commands[1][2] == "C:\\audit\\Episode 10.mkv" and
+        c.commands[1][3] == "replace" and c.commands[2][3] == "append", "wrong launch order")
+end)
+
 run("resume survives an unopened prompt and clears after completion or opt-out", function()
     local c = fresh()
     load_source("main")

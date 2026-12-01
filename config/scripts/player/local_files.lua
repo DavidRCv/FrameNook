@@ -41,6 +41,18 @@ local function open_video(path)
     end
 end
 
+mp.register_script_message("launcher-open-videos", function(...)
+    local mode = "replace"
+    for _, path in ipairs({...}) do
+        local filename = file_path(path, extensions)
+        if filename then
+            mp.commandv("loadfile", filename, mode)
+            mode = "append"
+        end
+    end
+    if mode == "replace" then notice("Choose a video file on this PC.") end
+end)
+
 mp.add_hook("on_load", 45, function()
     finished = nil
     local filename, info = file_path(mp.get_property("path"), extensions)
@@ -152,26 +164,43 @@ local function sort_key(name)
     end)
 end
 
-function files.next_video()
+function files.folder_videos()
     local video = loaded or finished
     if not video then return end
     local directory, current = utils.split_path(video.path)
-    local current_key = sort_key(current)
-    local best_name, best_key
+    local entries, current_index = {}, nil
     for _, name in ipairs(utils.readdir(directory, "files") or {}) do
         if extensions[name:lower():match("%.([%a%d]+)$")] then
-            local key = sort_key(name)
-            local after_current = key > current_key or (key == current_key and name > current)
-            if after_current and (not best_key or key < best_key or (key == best_key and name < best_name)) then
-                best_name, best_key = name, key
-            end
+            entries[#entries + 1] = {name = name, key = sort_key(name)}
         end
     end
-    if best_name then
-        open_video(utils.join_path(directory, best_name))
-    else
-        notice("No next video in this folder.")
+    table.sort(entries, function(left, right)
+        if left.key ~= right.key then return left.key < right.key end
+        return left.name < right.name
+    end)
+    for index, entry in ipairs(entries) do
+        if entry.name == current then current_index = index end
     end
+    return entries, current_index, function(index)
+        if (loaded or finished) == video and entries[index] then
+            open_video(utils.join_path(directory, entries[index].name))
+        end
+    end
+end
+
+function files.next_video()
+    local video = loaded or finished
+    if not video then return end
+    local _, current = utils.split_path(video.path)
+    local current_key = sort_key(current)
+    local entries, _, open = files.folder_videos()
+    for index, entry in ipairs(entries) do
+        if entry.key > current_key or (entry.key == current_key and entry.name > current) then
+            open(index)
+            return
+        end
+    end
+    notice("No next video in this folder.")
 end
 
 function files.can_advance()

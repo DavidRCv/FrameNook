@@ -1,12 +1,14 @@
+param([switch]$LauncherOnly)
+
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$version = '1.0.2'
+$version = '1.0.3'
 $name = "FrameNook-$version-win-x64"
 $release = Join-Path $PSScriptRoot 'release'
 $folder = Join-Path $release $name
 $archive = "$folder.zip"
-if ((Test-Path -LiteralPath $folder) -or (Test-Path -LiteralPath $archive)) {
+if (!$LauncherOnly -and ((Test-Path -LiteralPath $folder) -or (Test-Path -LiteralPath $archive))) {
     throw "Move the existing $name release before rebuilding."
 }
 
@@ -28,11 +30,18 @@ $existingVcVars = $env:FRAMENOOK_VCVARS
 $env:FRAMENOOK_VCVARS = Join-Path $studio 'VC\Auxiliary\Build\vcvars64.bat'
 Push-Location -LiteralPath $build
 try {
-    & cmd.exe /d /c 'call "%FRAMENOOK_VCVARS%" && rc.exe /nologo FrameNook.rc && cl.exe /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT FrameNook.cpp FrameNook.res /link /SUBSYSTEM:WINDOWS /Brepro User32.lib Shell32.lib'
+    & cmd.exe /d /c 'call "%FRAMENOOK_VCVARS%" && rc.exe /nologo FrameNook.rc && cl.exe /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT FrameNook.cpp FrameNook.res /link /SUBSYSTEM:WINDOWS /Brepro User32.lib Shell32.lib Ole32.lib'
     if ($LASTEXITCODE -ne 0) { throw "Windows launcher build failed ($LASTEXITCODE)." }
 } finally {
     Pop-Location
     $env:FRAMENOOK_VCVARS = $existingVcVars
+}
+
+if ($LauncherOnly) {
+    $artifacts = Join-Path $PSScriptRoot 'artifacts'
+    New-Item -ItemType Directory -Path $artifacts -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path $build 'FrameNook.exe') -Destination $artifacts
+    return
 }
 
 $package = Join-Path $build $name

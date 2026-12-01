@@ -363,6 +363,9 @@ mp.register_script_message("player-settings-enter", function()
     if state.settings and state.settings_focus == "playback" then playback_menu() end
 end)
 mp.register_script_message("player-playback", playback_menu)
+mp.register_script_message("player-browse-folder", function()
+    if not state.menu and not state.settings then menus.folder() end
+end)
 mp.register_script_message("player-next-video", function()
     if not state.menu and not state.settings then files.next_video() end
 end)

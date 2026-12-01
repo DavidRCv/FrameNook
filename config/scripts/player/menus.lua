@@ -36,6 +36,19 @@ function menus.cancel()
     if active then input.terminate() end
 end
 
+function menus.folder()
+    local entries, current, open = files.folder_videos()
+    if not entries or #entries == 0 then
+        mp.osd_message("Open a video to browse its folder.", 3)
+        return
+    end
+    local items = {}
+    for index, entry in ipairs(entries) do
+        items[index] = entry.name .. (index == current and "  (current video)" or "")
+    end
+    menus.show("Videos in this folder", items, current or 1, open)
+end
+
 mp.add_hook("on_unload", 50, menus.cancel)
 
 function menus.tracks()
@@ -133,7 +146,10 @@ function menus.playback()
         local chapters = mp.get_property_native("chapter-list", {})
         if #chapters > 0 then add("Chapters", function() chapter_menu(video, chapters) end) end
     end
-    if files.can_advance() then add("Next video in this folder", files.next_video) end
+    if files.can_advance() then
+        add("Browse videos in this folder", menus.folder)
+        add("Next video in this folder", files.next_video)
+    end
     add("Preferred audio  /  " .. preferences.languages[preferences.audio].label, function()
         language_menu("Preferred audio", "audio", "alang")
     end)
