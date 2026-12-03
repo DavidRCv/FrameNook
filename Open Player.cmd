@@ -5,7 +5,7 @@ if not exist "%~dp0runtime\mpv.exe" (
     pause
     exit /b 1
 )
-if exist "%~dp0artifacts\FrameNook.exe" goto launch
+if exist "%~dp0artifacts\FrameNook.exe" if exist "%~dp0runtime\FrameNook.exe" goto launch
 where.exe /q pwsh.exe
 if errorlevel 1 (
     set "PSModulePath="

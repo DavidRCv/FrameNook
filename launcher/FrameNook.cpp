@@ -236,7 +236,7 @@ static int run_owner(HINSTANCE instance, const std::wstring& directory, std::wst
     Handle pipe, child_pipe;
     if (!make_engine_pipe(pipe, child_pipe)) return fail(L"Could not connect to the bundled playback engine.");
 
-    const std::wstring runtime = directory + L"runtime\\mpv.exe";
+    const std::wstring runtime = directory + L"runtime\\FrameNook.exe";
     std::wstring command;
     append_argument(command, runtime);
     append_argument(command, L"--config-dir=" + directory + L"config");
@@ -352,7 +352,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
                 GetFileAttributesW((directory + L"config\\mpv.conf").c_str()) == INVALID_FILE_ATTRIBUTES) {
                 directory.resize(directory.size() - development_folder.size() + 1);
             }
-            if (GetFileAttributesW((directory + L"runtime\\mpv.exe").c_str()) == INVALID_FILE_ATTRIBUTES ||
+            if (GetFileAttributesW((directory + L"runtime\\FrameNook.exe").c_str()) == INVALID_FILE_ATTRIBUTES ||
                 GetFileAttributesW((directory + L"config\\mpv.conf").c_str()) == INVALID_FILE_ATTRIBUTES) {
                 return fail(L"Extract the whole FrameNook folder so that config and runtime are beside the executable.");
             }

@@ -42,7 +42,7 @@ Expand-Archive -LiteralPath $archivePath -DestinationPath $first
 Expand-Archive -LiteralPath $archivePath -DestinationPath $second
 $first = (Get-ChildItem -LiteralPath $first -Directory | Select-Object -First 1).FullName
 $second = (Get-ChildItem -LiteralPath $second -Directory | Select-Object -First 1).FullName
-$enginePaths = @( (Join-Path $first 'runtime\mpv.exe'), (Join-Path $second 'runtime\mpv.exe') )
+$enginePaths = @( (Join-Path $first 'runtime\FrameNook.exe'), (Join-Path $second 'runtime\FrameNook.exe') )
 $firstExe = Join-Path $first 'FrameNook.exe'
 $secondExe = Join-Path $second 'FrameNook.exe'
 $logPath = Join-Path $trial 'plays.txt'
@@ -115,7 +115,7 @@ function Test-Log([string]$Line) {
 }
 
 function Find-TestEngine {
-    Get-Process mpv -ErrorAction SilentlyContinue | Where-Object { $_.Path -in $enginePaths }
+    Get-Process FrameNook -ErrorAction SilentlyContinue | Where-Object { $_.Path -in $enginePaths }
 }
 
 function Start-Player([string]$Executable, [string]$Video) {
