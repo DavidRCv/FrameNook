@@ -10,6 +10,7 @@ The Windows launcher starts bundled mpv with the configuration next to the execu
 | drawing.lua and icons.lua | Define the ASS drawing primitives, text, and icon shapes used by the layouts. |
 | preferences.lua and windows.lua | Load and save the profile and call the small set of Win32 APIs the player uses. |
 | borders.lua | Maps the selected border to the mpv renderer's live options. |
+| mini_player.lua | Takes the existing Windows playback window into Picture-in-Picture and restores its previous placement. |
 | local_files.lua | Validates local paths from the picker, drag and drop, and launcher. Lists the current video's folder in numeric order. |
 | menus.lua | Runs selection menus and maps playback options to mpv track, speed, timing, and chapter properties. |
 | resume.lua | Saves the playback position on unload and offers to resume unfinished videos. |
@@ -20,8 +21,10 @@ The Windows launcher starts bundled mpv with the configuration next to the execu
 
 ## Decisions
 
-- **Borders.** Dark is the default for existing profiles. Black uses RGB 0, 0, 0, including under the overlay's dark scrim. Ambient uses mpv's native gpu-next border blur with a 36-pixel radius. It uses the window padding determined by the video's aspect ratio, so the video frame keeps its original size and position. Bars encoded in the video belong to the source picture. Wessel Kroos's browser extension is MIT-licensed and served as the visual reference. The implementation uses the bundled player renderer. [mpv renderer options](https://mpv.io/manual/stable/#options-border-background) · [Extension license](https://github.com/WesselKroos/youtube-ambilight/blob/develop/LICENSE)
-- **Settings.** The config-local Win32 INI keeps SkipSeconds and InterfaceScale from older versions. VideoBorders stores 1 for Dark, 2 for Black, or 3 for Ambient. Playback applies the stored mode. The empty player uses the Dark background.
+- **Borders.** Blur preserves mpv's original 36-pixel live blur and the video's normal viewport. Ambient insets the video to 75% of its fitted size, scales the GPU blur to the window, and applies a dark falloff clipped to the margins. The falloff uses a separate overlay so hiding the controls does not remove it. Bars encoded in the video belong to the source picture. The visual design is inspired by Wessel Kroos's MIT-licensed Ambient light for YouTube. [mpv renderer options](https://mpv.io/manual/stable/#options-border-background) · [Extension license](https://github.com/WesselKroos/youtube-ambilight/blob/develop/LICENSE)
+- **Settings.** VideoBorders stores 1 for Dark, 2 for Black, 3 for Blur, and 4 for Ambient. The former Ambient was stored as 3 and keeps its previous behavior under Blur. The empty player uses Dark.
+- **Video mouse input.** Left-click shares the pause action with Space. Right-click shares the Playback menu with P. The video bindings stay available when the transport fades. Control areas, modal menus, and mpv's native drag cancellation take precedence.
+- **Picture-in-Picture.** The mpv window becomes a borderless, always-on-top mini-player on its current monitor. Enter and exit keep the same file and engine. FrameNook waits for Windows to apply the window style before moving it, and restores the saved normal bounds before restoring maximized or fullscreen state.
 - **Redraw.** The timer still handles pointer reveal and fading. Playback property observers, Settings actions, and pointer changes invalidate the current frame. A stable scene exits before view rendering or text escaping. When adding a visible state, route changes through set_state or mark the scene dirty.
 - **Local input.** Check the drive type before looking up the path. Fixed, removable, optical, and RAM drives are permitted. Mapped network and unknown drive types are rejected. The check concerns the source drive and the app's own playback inputs. Decoder isolation, system picker navigation, and filesystem redirection are separate concerns.
 - **Demo launcher.** The final line chains directly to the other batch file. The old CALL reparsed the expanded path, which broke folders containing a literal pair of percent signs.
@@ -61,4 +64,6 @@ $options = @(
 docker @options local-video-player-tests luajit /tests/player.lua /player
 ~~~
 
-Use Windows for the real render and input checks. Open a generated 4:3 clip in a 16:9 window. Switch modes in Settings and check that Black is pure black in the unused area and Ambient follows the picture at a new seek position. Restart the player and check the selected mode. Test a video that fills the window, click and drag on the timeline, enter and leave fullscreen, and switch audio and subtitle tracks. A live network mapping and a physical File Explorer drag require separate Windows checks.
+Use Windows for the real render and input checks. Open a generated 4:3 clip in a 16:9 window and check that Black is pure black in the unused area. Use a matching 16:9 clip to verify that Blur keeps the original fit and Ambient creates four margins that follow playback. Restart the player and check the selected mode. Exercise the timeline, fullscreen, and track selection. A live network mapping and a physical File Explorer drag require separate Windows checks.
+
+To run the picture and Picture-in-Picture checks, copy `tests/windows-picture.lua` into `config/scripts` in a fresh ZIP extraction. Set `FRAMENOOK_PICTURE_RESULTS` to a writable directory. Start the package's FrameNook.exe with a 24-second 16:9 fixture with no chapters, red for the first eight seconds, blue for the next eight, and green for the last eight. The driver records Windows input and placement checks, screenshot pixel comparisons, and captures in that directory.

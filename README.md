@@ -4,7 +4,7 @@ FrameNook is a portable video player for Windows x64. It plays files stored on y
 
 - **Find your place.** Hover over the timeline for a frame preview, hold an arrow key to seek, or resume a video where you left off.
 - **Choose how to watch.** Switch audio and subtitle tracks, import subtitle files, jump to chapters, and adjust speed and subtitle timing.
-- **Make it comfortable.** Resize the controls, choose dark, black, or ambient video borders, and continue to the next numbered video in the folder.
+- **Make it comfortable.** Resize the controls, choose a border style, or watch in a floating Picture-in-Picture window.
 
 The bundled [mpv](https://mpv.io/) engine handles decoding and rendering. FrameNook supplies the Windows launcher, Lua controls, and local-file handling. See [Player architecture and verification](docs/PLAYER.md) for the source layout and test workflow.
 
@@ -18,12 +18,13 @@ In the source checkout, **Open Player.cmd** runs the development copy and **Open
 
 | Action | Control |
 | --- | --- |
-| Play or pause | Space or the center button |
+| Play or pause | Click the picture, press Space, or use the center button. |
 | Seek | Click or drag the timeline. Tap Left/Right for one jump, or hold either key to repeat the chosen 5- or 10-second interval. The curved arrows also jump by that interval. |
 | Preview | Hover over the timeline for the target timestamp and a thumbnail. Click to jump there. |
 | Adjust volume | Drag the volume slider, or tap Up or Down to change volume by 5 percentage points. Hold either key to repeat. M or the speaker icon toggles mute. |
 | Audio and subtitles | A, T, or the caption icon opens the track picker. Choose an embedded track, turn captions off, or use **Add subtitle file** to load a local SRT, ASS, SSA, or VTT. |
-| Playback options | P or **Settings → Playback**. Set the speed, adjust subtitle timing in 100 ms steps, jump to an embedded chapter, or choose preferred audio and subtitle languages. |
+| Playback options | Right-click the picture, press P, or open **Settings → Playback**. Adjust speed, subtitle timing, chapters, and preferred tracks. |
+| Picture-in-Picture | Choose **Picture-in-Picture** in Playback. Drag the picture to move the borderless, always-on-top mini-player. Use the restore button or press Esc to return to your previous window. For games, use borderless windowed mode. |
 | Next video | N or **Next video in this folder**. Numbered videos sort numerically. This also works when a video finishes and the player returns to idle. |
 | Browse this folder | B or **Playback → Browse videos in this folder**. The current video is selected. Use the Up and Down keys and Enter. You can still browse after a video finishes. |
 | Fullscreen | F, F11, or the fullscreen icon. Esc returns to the window. |
@@ -37,13 +38,13 @@ FrameNook restores the last volume when it starts. A profile without a saved vol
 
 ## UI behavior
 
-The picture fills the playback area with its original aspect ratio. Pointer movement reveals a thin timeline, file name, time, and centered playback controls over a translucent gradient. Trebuchet MS is used for interface text and timecodes. The speaker adds waves as volume rises, shows the bare speaker at zero volume, and displays an X while muted.
+The picture keeps its original aspect ratio. Pointer movement reveals a thin timeline, file name, time, and centered playback controls over a translucent gradient. Trebuchet MS is used for interface text and timecodes. The speaker adds waves as volume rises, shows the bare speaker at zero volume, and displays an X while muted.
 
 The controls fade after about two seconds of uninterrupted viewing. They stay visible while paused, scrubbing, hovering over the controls, or using the settings or track menu. The open and window controls follow the same fade. UI size changes live and adapts to fit small windows. The default skip and size are 10 seconds and 100%.
 
 The timeline shows the timestamp as soon as you hover and requests a thumbnail right away. The nearest available thumbnail stays visible while you move and updates as frames arrive. Thumbnail timing depends on how quickly the video can be decoded.
 
-**Borders** offers Dark, pure Black (#000000), and Ambient. Ambient uses a live blur from the video to fill the space around the picture. The setting applies to letterboxing and pillarboxing made by the player. A video that fits the window already uses the available space. The player saves these preferences in its local config directory.
+**Borders** offers **Dark**, pure **Black** (#000000), **Blur**, and **Ambient**. Blur fills the space the player already has around the picture. Ambient insets the sharp picture and surrounds it with a live, softened copy that fades toward the edges. Existing profiles that selected the previous Ambient keep the same appearance under Blur. The new Ambient is inspired by Wessel Kroos's MIT-licensed [Ambient light for YouTube](https://github.com/WesselKroos/youtube-ambilight).
 
 FrameNook accepts AVI, M2TS, M4V, MKV, MOV, MP4, MPEG, MPG, TS, VID, WebM, and WMV files. Playback depends on the video codec supported by bundled mpv. The playback guard checks for a local drive and a video track. Streaming, network browsing, casting, and recording are outside the UI.
 

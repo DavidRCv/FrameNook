@@ -1,4 +1,5 @@
 local ffi = require("ffi")
+local bit = require("bit")
 
 ffi.cdef[[
     int __stdcall MultiByteToWideChar(unsigned int code_page, unsigned long flags,
@@ -12,6 +13,20 @@ ffi.cdef[[
         int fallback, const wchar_t *filename);
     int __stdcall WritePrivateProfileStringW(const wchar_t *section, const wchar_t *key,
         const wchar_t *value, const wchar_t *filename);
+    typedef struct { long left, top, right, bottom; } FrameNookRect;
+    typedef struct {
+        unsigned long size;
+        FrameNookRect monitor, work;
+        unsigned long flags;
+    } FrameNookMonitorInfo;
+    int __stdcall GetWindowRect(void *window, FrameNookRect *rect);
+    intptr_t __stdcall GetWindowLongPtrW(void *window, int index);
+    int __stdcall IsZoomed(void *window);
+    unsigned int __stdcall GetDpiForWindow(void *window);
+    void * __stdcall MonitorFromWindow(void *window, unsigned long flags);
+    int __stdcall GetMonitorInfoW(void *monitor, FrameNookMonitorInfo *info);
+    int __stdcall SetWindowPos(void *window, void *insert_after, int x, int y,
+        int width, int height, unsigned int flags);
 ]]
 
 local kernel = ffi.load("kernel32")
@@ -60,6 +75,41 @@ function windows.ini(path, section)
             return kernel.WritePrivateProfileStringW(section_name, key_name, contents, filename) ~= 0
         end,
     }
+end
+
+local user = ffi.load("user32")
+
+function windows.window_state(id)
+    if not id then return end
+    local window = ffi.cast("void *", id)
+    local rect = ffi.new("FrameNookRect[1]")
+    if user.GetWindowRect(window, rect) == 0 then return end
+    local style = tonumber(user.GetWindowLongPtrW(window, -16))
+    local exstyle = tonumber(user.GetWindowLongPtrW(window, -20))
+    return {
+        x = rect[0].left, y = rect[0].top,
+        w = rect[0].right - rect[0].left, h = rect[0].bottom - rect[0].top,
+        fullscreen = bit.band(style, 0x40000) == 0, -- mpv drops WS_THICKFRAME in fullscreen.
+        framed = bit.band(style, 0x10000) ~= 0, -- WS_MAXIMIZEBOX also survives high contrast.
+        maximized = user.IsZoomed(window) ~= 0,
+        topmost = bit.band(exstyle, 8) ~= 0,
+    }
+end
+
+function windows.work_area(id)
+    local window = ffi.cast("void *", id)
+    local info = ffi.new("FrameNookMonitorInfo[1]")
+    info[0].size = ffi.sizeof("FrameNookMonitorInfo")
+    if user.GetMonitorInfoW(user.MonitorFromWindow(window, 2), info) == 0 then return end
+    local work = info[0].work
+    return {left = work.left, top = work.top, right = work.right, bottom = work.bottom,
+        scale = math.max(96, user.GetDpiForWindow(window)) / 96}
+end
+
+function windows.place_window(id, bounds)
+    -- mpv's window lives on its own thread. Post the placement without changing focus or Z order.
+    local flags = 0x4000 + 0x10 + 0x4
+    return user.SetWindowPos(ffi.cast("void *", id), nil, bounds.x, bounds.y, bounds.w, bounds.h, flags) ~= 0
 end
 
 return windows

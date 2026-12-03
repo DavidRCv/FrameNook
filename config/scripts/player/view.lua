@@ -132,6 +132,19 @@ function view.render(w, h, state, preferences)
         end
     end
 
+    local function draw_mini_player()
+        layout.s = clamp(math.min(w / 320, h / 180), 0.55, 1.1)
+        local s = layout.s
+        local return_x, return_y = w - 24 * s, 24 * s
+        local play_y = h - 24 * s
+        layout.system = box(w - 44 * s, 4 * s, w - 4 * s, 44 * s)
+        layout.bottom = box(w / 2 - 23 * s, h - 44 * s, w / 2 + 23 * s, h - 4 * s)
+        circle(return_x, return_y, 17 * s, shadow, 0.72)
+        circle(w / 2, play_y, 18 * s, shadow, 0.72)
+        button("restore", return_x, return_y, 40, "return-window")
+        button(state.paused and "play" or "pause", w / 2, play_y, 46, "pause")
+    end
+
     local function draw_settings()
         local s = math.min(state.scale_drag or layout.s, w / 400, h / 310)
         local x, y = (w - 360 * s) / 2, (h - 266 * s) / 2
@@ -184,13 +197,17 @@ function view.render(w, h, state, preferences)
         rect(left, y + 198 * s, right - left, s, color.white, 0.17)
         text("Borders", left, y + 231 * s, 16 * s, 4, color.white, 1)
         for index, mode in ipairs(borders) do
-            choice(mode.label, right - (4 - index) * 64 * s, y + 231 * s, 61,
+            choice(mode.label, right - (#borders + 1 - index) * 61 * s, y + 231 * s, 58,
                 index == preferences.border, state.settings_focus == "border", "border-" .. index)
         end
     end
 
-    if state.idle then draw_idle() else draw_bar() end
-    draw_top()
+    if state.pip then
+        draw_mini_player()
+    else
+        if state.idle then draw_idle() else draw_bar() end
+        draw_top()
+    end
     if state.settings then draw_settings() end
     return canvas.frame(), layout
 end

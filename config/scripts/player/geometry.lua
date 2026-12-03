@@ -12,4 +12,10 @@ function geometry.box(x1, y1, x2, y2, action)
     return {x1 = x1, y1 = y1, x2 = x2, y2 = y2, action = action}
 end
 
+function geometry.picture(margins, w, h)
+    if not margins or margins.w ~= w or margins.h ~= h then return end
+    return geometry.box(math.max(0, margins.ml), math.max(0, margins.mt),
+        math.min(w, w - margins.mr), math.min(h, h - margins.mb))
+end
+
 return geometry

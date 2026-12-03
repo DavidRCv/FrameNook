@@ -2,7 +2,7 @@ local modules_path = arg[1] or "config/scripts/player"
 package.path = modules_path .. "/?.lua;" .. package.path
 local module_names = {
     "main", "controller", "local_files", "menus", "resume", "view", "drawing",
-    "icons", "borders", "geometry", "preferences", "windows", "timeline_preview",
+    "icons", "borders", "geometry", "preferences", "windows", "timeline_preview", "mini_player",
 }
 
 local function check(condition, message)
@@ -25,7 +25,7 @@ local function fresh()
         writes = {}, lookups = {}, overlay_updates = 0, escapes = 0, enabled = {}, areas = {},
         w = 1120, h = 630, time = 0, mouse = {x = -1, y = -1, hover = false},
         files = {}, saved = {}, positions = {}, bindings = {}, drives = {["C:\\"] = 3, ["M:\\"] = 4},
-        thumbnails = {}, drawn = {}, aborted = {}, copies = {}, timers = {},
+        thumbnails = {}, drawn = {}, aborted = {}, copies = {}, timers = {}, named_bindings = {},
     }
     local callbacks, event_order = {}, 0
     local mp = {}
@@ -44,6 +44,7 @@ local function fresh()
         return mp.get_property(key, default)
     end
     mp.get_property_number = mp.get_property
+    mp.get_property_bool = mp.get_property
     mp.set_property = function(key, value) ctx.props[key] = value end
     mp.set_property_number = mp.set_property
     mp.set_property_bool = mp.set_property
@@ -90,6 +91,7 @@ local function fresh()
     mp.abort_async_command = function(id) ctx.aborted[#ctx.aborted + 1] = id end
     mp.create_osd_overlay = function() return overlay end
     mp.set_key_bindings = function(bindings, name) ctx.bindings[name] = bindings end
+    mp.add_key_binding = function(_, name, callback) ctx.named_bindings[name] = callback end
     mp.set_mouse_area = function(x, y, right, bottom, name) ctx.areas[name] = {x, y, right, bottom} end
     mp.enable_key_bindings = function(name) ctx.enabled[name] = true end
     mp.disable_key_bindings = function(name) ctx.enabled[name] = nil end
@@ -363,10 +365,45 @@ run("video border mode changes and persists independently of audio and seek pref
     c.messages["player-seek"]("1")
     check(c.props["options/background-color"] == "#000000" and c.writes.VideoBorders == 2, "Black failed")
     c.messages["player-seek"]("1")
-    check(c.props["options/border-background"] == "blur" and c.writes.VideoBorders == 3, "Ambient failed")
+    check(c.props["options/border-background"] == "blur" and c.writes.VideoBorders == 3, "Blur failed")
+    check(c.props["options/video-zoom"] == nil, "Blur resized the picture")
+    c.messages["player-seek"]("1")
+    check(c.writes.VideoBorders == 4 and c.props["options/video-zoom"] < 0, "Ambient did not inset the picture")
+    c.props["osd-dimensions"] = {w = c.w, h = c.h, ml = 140, mr = 140, mt = 79, mb = 79}
+    c.tick()
+    check(c.props["options/background-blur-radius"] > 36, "Ambient blur did not scale with the window")
     check(c.writes.SkipSeconds == nil, "border option wrote another preference")
     c.observations["idle-active"](nil, true)
     check(c.props["options/border-background"] == "color", "idle background did not restore")
+    check(c.props["options/video-zoom"] == 0 and c.props["options/background-blur-radius"] == 36,
+        "idle kept the Ambient renderer settings")
+end)
+
+run("video click respects controls, cancellation, and modal selection", function()
+    local c = fresh()
+    c.props["osd-dimensions"] = {w = c.w, h = c.h, ml = 0, mr = 0, mt = 0, mb = 0}
+    load_source("main")
+    start_video(c, "Click test.mkv")
+    c.tick()
+    local left = c.named_bindings["player-video-MBTN_LEFT"]
+    local right = c.named_bindings["player-video-MBTN_RIGHT"]
+    c.mouse = {x = c.w / 2, y = c.h / 2, hover = true}
+    left({event = "down"})
+    left({event = "up", canceled = true})
+    check(#c.commands == 0, "native drag canceled but changed pause")
+    left({event = "down"})
+    left({event = "up"})
+    check(#c.commands == 1 and table.concat(c.commands[1], " ") == "cycle pause", "picture did not toggle once")
+    c.mouse.y = c.h - 15
+    left({event = "press"})
+    check(#c.commands == 1, "video binding took a click from the transport")
+    c.mouse.y = c.h / 2
+    right({event = "down"})
+    right({event = "up"})
+    check(c.track_menu and c.track_menu.prompt == "Playback", "right-click did not open Playback")
+    check(c.track_menu.items[#c.track_menu.items] == "Picture-in-Picture", "missing Picture-in-Picture action")
+    left({event = "press"})
+    check(#c.commands == 1, "input leaked through the Playback menu")
 end)
 
 run("subtitle picker rejects network paths and ignores results for a closed video", function()

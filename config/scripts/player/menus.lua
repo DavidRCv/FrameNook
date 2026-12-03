@@ -134,7 +134,7 @@ local function chapter_menu(video, chapters)
     end)
 end
 
-function menus.playback()
+function menus.playback(picture_in_picture, toggle_picture_in_picture)
     local video = files.current()
     local items, actions = {}, {}
     local function add(label, action)
@@ -166,6 +166,9 @@ function menus.playback()
                 end
             end)
     end)
+    if video then
+        add(picture_in_picture and "Exit Picture-in-Picture" or "Picture-in-Picture", toggle_picture_in_picture)
+    end
     menus.show("Playback", items, 1, function(index)
         if files.current() == video then actions[index]() end
     end)

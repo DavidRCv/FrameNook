@@ -6,10 +6,12 @@ local view = require("view")
 local files = require("local_files")
 local menus = require("menus")
 local timeline_preview = require("timeline_preview")
+local mini_player = require("mini_player")
 local clamp, hit, box = geometry.clamp, geometry.hit, geometry.box
 
 local overlay = mp.create_osd_overlay("ass-events")
 local control_sections = {"player-bottom", "player-open", "player-system", "player-settings-button", "player-settings"}
+local video_section = "player-video"
 local state = {
     idle = true, paused = false, fullscreen = false, maximized = false,
     opacity = 1, reveal_until = 0, menu = false, volume = preferences.volume, mute = false,
@@ -17,6 +19,7 @@ local state = {
 }
 local default_mouse = {x = -1, y = -1, hover = false}
 local layout, active_areas = {}, {}
+local surface_press = {}
 local previous_frame, dirty, subtitle_offset = nil, true, 0
 local next_focus = {skip = "scale", scale = "border", border = "playback", playback = "skip"}
 
@@ -33,6 +36,7 @@ end
 
 menus.observe(function(active)
     set_state("menu", active)
+    surface_press = {}
     reveal()
 end)
 
@@ -56,8 +60,21 @@ local function toggle_mute()
     reveal()
 end
 
+local function toggle_mini_player()
+    if not files.current() then return end
+    local w, h = mp.get_osd_size()
+    local picture = geometry.picture(mp.get_property_native("osd-dimensions"), w, h)
+    local aspect = picture and (picture.x2 - picture.x1) / (picture.y2 - picture.y1) or 16 / 9
+    mini_player.toggle(aspect > 0 and aspect < math.huge and aspect or 16 / 9)
+    reveal()
+end
+
 local function fullscreen()
-    mp.commandv("cycle", "fullscreen")
+    if mini_player.active() then
+        mini_player.leave()
+    else
+        mp.commandv("cycle", "fullscreen")
+    end
     reveal()
 end
 
@@ -109,6 +126,7 @@ local function toggle_settings()
     set_state("settings_focus", nil)
     set_state("scrub", nil)
     state.pressed, state.drag_volume = nil, nil
+    surface_press = {}
     reveal()
 end
 
@@ -119,7 +137,7 @@ end
 local function playback_menu()
     if state.menu then return end
     if state.settings then toggle_settings() end
-    menus.playback()
+    menus.playback(mini_player.active(), toggle_mini_player)
 end
 
 local function adjust_skip_or_setting(direction)
@@ -152,6 +170,7 @@ local actions = {
     mute = toggle_mute,
     tracks = track_menu,
     fullscreen = fullscreen,
+    ["return-window"] = mini_player.leave,
     close = function() mp.commandv("quit") end,
     minimize = function() mp.set_property_bool("window-minimized", true) end,
     maximize = function() mp.commandv("cycle", "window-maximized") end,
@@ -181,11 +200,19 @@ local function set_subtitle_offset(offset)
     mp.set_property_number("sub-margin-y-offset", offset)
 end
 
+local input_width, input_height
 local function tick()
+    mini_player.update()
+    set_state("pip", mini_player.active())
     local w, h = mp.get_osd_size()
     if w < 1 or h < 1 then
         timeline_preview.update(nil)
         return
+    end
+    borders.update(w, h)
+    if w ~= input_width or h ~= input_height then
+        mp.set_mouse_area(0, 0, w, h, video_section)
+        input_width, input_height = w, h
     end
     local mouse = mp.get_property_native("mouse-pos", default_mouse)
     local over = mouse.hover and (hit(layout.bottom, mouse.x, mouse.y) or
@@ -224,7 +251,7 @@ local function tick()
         overlay:update()
         previous_frame = frame
     end
-    set_subtitle_offset(state.idle and 0 or math.floor(112 * layout.s * 720 / h))
+    set_subtitle_offset((state.idle or state.pip) and 0 or math.floor(112 * layout.s * 720 / h))
     if state.settings then
         control_area("player-bottom")
         control_area("player-open")
@@ -305,6 +332,37 @@ local function release()
     state.drag_volume, state.pressed = nil, nil
 end
 
+local function video_under_pointer()
+    if state.idle or state.menu or state.settings then return end
+    local x, y = mp.get_mouse_pos()
+    for _, area in pairs(active_areas) do
+        if hit(area, x, y) then return end
+    end
+    local w, h = mp.get_osd_size()
+    local picture = geometry.picture(mp.get_property_native("osd-dimensions"), w, h)
+    if hit(picture, x, y) then return files.current() end
+end
+
+local function bind_video_button(button, action)
+    local binding = video_section .. "-" .. button
+    mp.add_key_binding(nil, binding, function(event)
+        if event.event == "down" then
+            surface_press[button] = video_under_pointer()
+        elseif event.event == "up" or event.event == "press" then
+            local started = surface_press[button]
+            surface_press[button] = nil
+            if event.canceled then return end -- mpv cancels the click when native window dragging starts.
+            local video = video_under_pointer()
+            if video and (video == started or event.event == "press") then action() end
+        end
+    end, {complex = true})
+    return {button, "script-binding " .. binding}
+end
+
+mp.set_key_bindings({bind_video_button("MBTN_LEFT", toggle_pause),
+    bind_video_button("MBTN_RIGHT", playback_menu)}, video_section, "force")
+mp.enable_key_bindings(video_section, "allow-hide-cursor+allow-vo-dragging")
+
 for _, name in ipairs(control_sections) do
     mp.set_key_bindings({
         {"MBTN_LEFT", function() press(); release() end, press, release},
@@ -323,11 +381,13 @@ mp.observe_property("idle-active", "bool", function(_, value)
     set_state("idle", value ~= false)
     borders.apply(state.idle and 1 or preferences.border)
     if state.idle then
+        mini_player.leave()
         set_state("scrub", nil)
         state.drag_volume, state.pressed = nil, nil
     end
     reveal()
 end)
+mp.add_hook("on_unload", 55, function() surface_press = {} end)
 
 local function observe(name, kind, key, default, wake)
     mp.observe_property(name, kind, function(_, value)
@@ -353,6 +413,8 @@ mp.register_script_message("player-fullscreen", fullscreen)
 mp.register_script_message("player-back", function()
     if state.settings then
         toggle_settings()
+    elseif mini_player.active() and not state.menu then
+        mini_player.leave()
     elseif state.fullscreen then
         fullscreen()
     end

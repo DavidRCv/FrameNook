@@ -1,4 +1,4 @@
-FrameNook 1.0.5 for Windows x64
+FrameNook 1.0.6 for Windows x64
 
 Extract the entire folder to a location you can write to, then open the
 FrameNook.exe next to this file.
@@ -9,9 +9,15 @@ Opening FrameNook again uses the existing player. A selected video plays
 in that window. Launching without a file brings the current player forward.
 
 A opens audio and subtitles, including Add subtitle file.
-P opens playback options and chapters. N opens the next video in the folder.
+Click the picture to play or pause. Right-click it or press P for Playback.
+Choose Picture-in-Picture for an always-on-top borderless mini-player.
+Use its restore button or press Escape to return to the previous window.
+N opens the next video in the folder.
 B browses the current folder and selects the current video in the list.
 S opens Settings, including UI size and video borders.
+Blur fills unused space. Ambient makes room for a glow on all four sides.
+Ambient was inspired by Wessel Kroos's Ambient light for YouTube (MIT).
+Project: https://github.com/WesselKroos/youtube-ambilight
 F toggles fullscreen. Escape exits fullscreen or dismisses a menu.
 Hold Left or Right to repeat the chosen skip interval. Hover over the timeline
 for a timestamp and a frame preview.
