@@ -2,9 +2,11 @@ local mp = require("mp")
 local input = require("mp.input")
 local files = require("local_files")
 local preferences = require("preferences")
+local mini_player = require("mini_player")
 local menus = {}
 
 local active, on_change
+local popup, popup_id = nil, 0
 
 function menus.observe(callback)
     on_change = callback
@@ -13,12 +15,15 @@ end
 function menus.show(prompt, items, default_item, submit, dismiss)
     if active then return false end
     local selection, request = nil, {}
+    local compact = mini_player.active()
     active = request
     on_change(true)
     input.select({
         prompt = prompt, items = items, default_item = default_item,
         console_opt_overrides = {
-            font_size = math.max(13, math.floor(21 * preferences.scale / 100 + 0.5)),
+            font_size = math.max(compact and 12 or 13,
+                math.floor((compact and 16 or 21) * preferences.scale / 100 + 0.5)),
+            scale_with_window = compact and "no" or "auto",
             background_alpha = 65,
         },
         submit = function(index) selection = index end,
@@ -33,6 +38,7 @@ function menus.show(prompt, items, default_item, submit, dismiss)
 end
 
 function menus.cancel()
+    popup = nil
     if active then input.terminate() end
 end
 
@@ -134,7 +140,29 @@ local function chapter_menu(video, chapters)
     end)
 end
 
-function menus.playback(picture_in_picture, toggle_picture_in_picture)
+local function show_playback_popup(items, submit)
+    popup_id = popup_id + 1
+    local entries = {}
+    for index, title in ipairs(items) do
+        entries[index] = {title = title, cmd = string.format("script-message player-playback-popup %d %d", popup_id, index)}
+    end
+    popup = {id = popup_id, submit = submit}
+    if mp.set_property_native("menu-data", entries) and mp.commandv("context-menu") then return true end
+    popup = nil
+    return false
+end
+
+mp.register_script_message("player-playback-popup", function(id, index)
+    -- The OS may deliver a selection after a new file or another menu has taken over.
+    if not popup or popup.id ~= tonumber(id) or not mini_player.active() or active then return end
+    local submit = popup.submit
+    popup = nil
+    submit(tonumber(index))
+end)
+
+function menus.playback(picture_in_picture, toggle_picture_in_picture, native_popup)
+    if active then return end
+    popup = nil
     local video = files.current()
     local items, actions = {}, {}
     local function add(label, action)
@@ -169,9 +197,12 @@ function menus.playback(picture_in_picture, toggle_picture_in_picture)
     if video then
         add(picture_in_picture and "Exit Picture-in-Picture" or "Picture-in-Picture", toggle_picture_in_picture)
     end
-    menus.show("Playback", items, 1, function(index)
-        if files.current() == video then actions[index]() end
-    end)
+    local function submit(index)
+        local action = actions[index]
+        if action and files.current() == video then action() end
+    end
+    if native_popup and show_playback_popup(items, submit) then return end
+    menus.show("Playback", items, 1, submit)
 end
 
 return menus

@@ -45,7 +45,7 @@ local function fresh()
     end
     mp.get_property_number = mp.get_property
     mp.get_property_bool = mp.get_property
-    mp.set_property = function(key, value) ctx.props[key] = value end
+    mp.set_property = function(key, value) ctx.props[key] = value; return true end
     mp.set_property_number = mp.set_property
     mp.set_property_bool = mp.set_property
     mp.set_property_native = mp.set_property
@@ -371,12 +371,57 @@ run("video border mode changes and persists independently of audio and seek pref
     check(c.writes.VideoBorders == 4 and c.props["options/video-zoom"] < 0, "Ambient did not inset the picture")
     c.props["osd-dimensions"] = {w = c.w, h = c.h, ml = 140, mr = 140, mt = 79, mb = 79}
     c.tick()
-    check(c.props["options/background-blur-radius"] > 36, "Ambient blur did not scale with the window")
+    check(c.props["options/background-blur-radius"] == 4, "Ambient did not use the softer projection radius")
     check(c.writes.SkipSeconds == nil, "border option wrote another preference")
     c.observations["idle-active"](nil, true)
     check(c.props["options/border-background"] == "color", "idle background did not restore")
     check(c.props["options/video-zoom"] == 0 and c.props["options/background-blur-radius"] == 36,
         "idle kept the Ambient renderer settings")
+end)
+
+run("compact controls follow UI size and stay inside the window", function()
+    fresh()
+    local view = require("view")
+    local state = {pip = true, paused = true, opacity = 1, x = -1, y = -1}
+    for _, size in ipairs({{384, 216}, {224, 398}, {100, 160}}) do
+        local hit_width = 0
+        for _, percent in ipairs({50, 100, 150}) do
+            local _, layout = view.render(size[1], size[2], state, {scale = percent, border = 1, skip = 5})
+            local previous
+            for index, name in ipairs({"skip-back", "pause", "skip-forward"}) do
+                local button = layout.buttons[index + 1]
+                check(button.action == name and button.x1 >= layout.bottom.x1 and button.x2 <= layout.bottom.x2,
+                    "compact button is missing or outside its mouse area")
+                if previous then check(previous.x2 < button.x1, "compact button hitboxes overlap") end
+                previous = button
+            end
+            local width = layout.buttons[3].x2 - layout.buttons[3].x1
+            check(width >= hit_width and (size[1] < 200 or width > hit_width), "compact UI size was ignored")
+            hit_width = width
+        end
+    end
+end)
+
+run("compact right-click routes to native Playback and uses readable follow-up menus", function()
+    local c = fresh()
+    package.loaded.mini_player = {active = function() return true end, update = function() end}
+    load_source("main")
+    start_video(c, "Compact click.mkv")
+    c.tick()
+    c.mouse = {x = 2, y = 2, hover = true}
+    local right = c.named_bindings["player-video-MBTN_RIGHT"]
+    right({event = "down"})
+    right({event = "up"})
+    local entries = c.props["menu-data"]
+    check(c.commands[#c.commands][1] == "context-menu" and entries[#entries].title == "Exit Picture-in-Picture",
+        "right-click did not open the native menu from the window margin")
+    local id, index = entries[1].cmd:match("(%d+) (%d+)$")
+    c.messages["player-playback-popup"](id, index)
+    check(c.track_menu.prompt == "Playback speed" and c.track_menu.console_opt_overrides.scale_with_window == "no",
+        "native item did not open the readable in-video speed picker")
+    c.choose()
+    c.messages["player-playback-popup"](id, index)
+    check(not c.track_menu, "native menu command could be applied twice")
 end)
 
 run("video click respects controls, cancellation, and modal selection", function()

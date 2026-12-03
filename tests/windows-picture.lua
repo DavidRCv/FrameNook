@@ -59,11 +59,21 @@ local function check_foreground(window)
     assert(backdrop ~= nil, "could not create the borderless focus fixture")
     user.ShowWindow(backdrop, 5)
     user.SetForegroundWindow(backdrop)
+    for _ = 1, 8 do
+        if user.GetForegroundWindow() == backdrop then break end
+        step()
+    end
     local focused = user.GetForegroundWindow() == backdrop
     local below = user.GetWindow(window, 2) -- GW_HWNDNEXT walks toward the back of the Z order.
     while below ~= nil and below ~= backdrop do below = user.GetWindow(below, 2) end
     user.DestroyWindow(backdrop)
-    check(focused and below == backdrop, "PiP stayed above the borderless fixture while it held keyboard focus")
+    check(below == backdrop, "PiP stayed above the borderless fixture")
+    if focused then
+        check(true, "borderless fixture kept keyboard focus below PiP")
+    else
+        log:write("SKIP Windows did not move keyboard focus to the synthetic window\n")
+        log:flush()
+    end
 end
 
 local function key(key_name)
@@ -75,14 +85,18 @@ local function screenshot(name)
     assert(mp.commandv("screenshot-to-file", output .. "/" .. name .. ".png", "window"))
 end
 
-local function ambient_pixels()
+local function screenshot_pixels()
     local image = assert(mp.command_native({"screenshot-raw", "window", "bgra"}))
     local function pixel(x, y)
         local at = 1 + math.floor(image.h * y) * image.stride + math.floor(image.w * x) * 4
         local b, g, r = image.data:byte(at, at + 2)
         return {r, g, b}
     end
-    return pixel(0.5, 0.5), pixel(0.5, 0.105), pixel(0.5, 0.02), pixel(0.105, 0.5)
+    return pixel
+end
+
+local function color_distance(a, b)
+    return math.abs(a[1] - b[1]) + math.abs(a[2] - b[2]) + math.abs(a[3] - b[3])
 end
 
 local function pick_last()
@@ -179,6 +193,7 @@ local function test()
     key("ESC")
     screenshot("blur")
     check(mp.get_property_number("video-zoom") == 0, "Blur retained the normal video viewport")
+    local reference = screenshot_pixels()
     key("s")
     key("TAB")
     key("TAB")
@@ -187,19 +202,36 @@ local function test()
     key("ESC")
     wait_for(function()
         local d = mp.get_property_native("osd-dimensions", {})
-        return d.ml and d.ml > 20 and d.mr > 20 and d.mt > 20 and d.mb > 20
-    end, "four Ambient margins")
-    screenshot("ambient-red")
-    local picture, glow, edge, left_glow = ambient_pixels()
-    check(picture[1] > 230 and glow[1] > 120 and edge[1] < glow[1] - 30 and left_glow[1] > 120,
-        "Ambient left the red picture bright and faded the top and side glow toward the perimeter")
+        return d.ml and math.abs(d.ml / d.w - 0.20) < 0.015 and math.abs(d.mr / d.w - 0.20) < 0.015
+            and math.abs(d.mt / d.h - 0.20) < 0.015 and math.abs(d.mb / d.h - 0.20) < 0.015
+    end, "centered sharp foreground inset")
+    screenshot("ambient-first")
+    local projection = screenshot_pixels()
+    for _, point in ipairs({{0.13, 0.14}, {0.88, 0.16}, {0.10, 0.52}, {0.91, 0.43}, {0.88, 0.84}}) do
+        local px, py = point[1], point[2]
+        assert(color_distance(projection(px, py), reference(px, py)) < 65,
+            string.format("scene landmark did not extend to the expected point %.2f, %.2f", px, py))
+    end
+    check(color_distance(projection(0.13, 0.14), projection(0.25, 0.14)) > 150,
+        "Ambient preserved the cloud silhouette and scene landmarks in the enlarged projection")
+    for _, point in ipairs({{0.01, 0.01}, {0.99, 0.01}, {0.01, 0.99}, {0.99, 0.99}}) do
+        local px, py = point[1], point[2]
+        assert(color_distance(projection(px, py), reference(px, py)) < 32, "Ambient darkened a corner")
+    end
+    check(color_distance(projection(0.50, 0.50), reference(0.50, 0.50)) < 25,
+        "Ambient retained the sharp foreground and dropped the corner mask")
     mp.commandv("seek", 11, "absolute+exact")
     wait_for(function() return math.abs(mp.get_property_number("time-pos", -1) - 11) < 0.12 end, "paused seek")
     step()
-    screenshot("ambient-blue")
-    picture, glow = ambient_pixels()
-    check(not playing() and picture[3] > 230 and glow[3] > 120 and glow[1] < 60,
-        "Ambient switched to blue immediately after a paused seek")
+    screenshot("ambient-second")
+    local after_seek = screenshot_pixels()
+    check(not playing() and color_distance(after_seek(0.91, 0.43), projection(0.91, 0.43)) > 120,
+        "Ambient updated the projected landmark after a paused seek")
+    mp.commandv("seek", 2, "absolute+exact")
+    wait_for(function() return math.abs(mp.get_property_number("time-pos", -1) - 2) < 0.12 end, "return to first scene")
+    mp.set_property_bool("pause", false)
+    for _ = 1, 28 do step() end
+    screenshot("ambient-with-controls-hidden")
 end
 
 local runner = coroutine.create(test)

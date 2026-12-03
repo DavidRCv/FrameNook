@@ -134,10 +134,11 @@ local function move_focus()
     if state.settings then set_state("settings_focus", next_focus[state.settings_focus] or "skip") end
 end
 
-local function playback_menu()
+local function playback_menu(native_popup)
     if state.menu then return end
     if state.settings then toggle_settings() end
-    menus.playback(mini_player.active(), toggle_mini_player)
+    local compact = mini_player.active()
+    menus.playback(compact, toggle_mini_player, compact and native_popup == true)
 end
 
 local function adjust_skip_or_setting(direction)
@@ -332,27 +333,31 @@ local function release()
     state.drag_volume, state.pressed = nil, nil
 end
 
-local function video_under_pointer()
+local function video_under_pointer(use_client_area)
     if state.idle or state.menu or state.settings then return end
     local x, y = mp.get_mouse_pos()
+    local w, h = mp.get_osd_size()
+    if use_client_area and mini_player.active() then
+        if x >= 0 and x < w and y >= 0 and y < h then return files.current() end
+        return
+    end
     for _, area in pairs(active_areas) do
         if hit(area, x, y) then return end
     end
-    local w, h = mp.get_osd_size()
     local picture = geometry.picture(mp.get_property_native("osd-dimensions"), w, h)
     if hit(picture, x, y) then return files.current() end
 end
 
-local function bind_video_button(button, action)
+local function bind_video_button(button, action, use_client_area)
     local binding = video_section .. "-" .. button
     mp.add_key_binding(nil, binding, function(event)
         if event.event == "down" then
-            surface_press[button] = video_under_pointer()
+            surface_press[button] = video_under_pointer(use_client_area)
         elseif event.event == "up" or event.event == "press" then
             local started = surface_press[button]
             surface_press[button] = nil
             if event.canceled then return end -- mpv cancels the click when native window dragging starts.
-            local video = video_under_pointer()
+            local video = video_under_pointer(use_client_area)
             if video and (video == started or event.event == "press") then action() end
         end
     end, {complex = true})
@@ -360,7 +365,7 @@ local function bind_video_button(button, action)
 end
 
 mp.set_key_bindings({bind_video_button("MBTN_LEFT", toggle_pause),
-    bind_video_button("MBTN_RIGHT", playback_menu)}, video_section, "force")
+    bind_video_button("MBTN_RIGHT", function() playback_menu(true) end, true)}, video_section, "force")
 mp.enable_key_bindings(video_section, "allow-hide-cursor+allow-vo-dragging")
 
 for _, name in ipairs(control_sections) do

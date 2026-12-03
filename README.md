@@ -24,7 +24,7 @@ In the source checkout, **Open Player.cmd** runs the development copy and **Open
 | Adjust volume | Drag the volume slider, or tap Up or Down to change volume by 5 percentage points. Hold either key to repeat. M or the speaker icon toggles mute. |
 | Audio and subtitles | A, T, or the caption icon opens the track picker. Choose an embedded track, turn captions off, or use **Add subtitle file** to load a local SRT, ASS, SSA, or VTT. |
 | Playback options | Right-click the picture, press P, or open **Settings → Playback**. Adjust speed, subtitle timing, chapters, and preferred tracks. |
-| Picture-in-Picture | Choose **Picture-in-Picture** in Playback. Drag the picture to move the borderless, always-on-top mini-player. Use the restore button or press Esc to return to your previous window. For games, use borderless windowed mode. |
+| Picture-in-Picture | Choose **Picture-in-Picture** in Playback. Right-click the mini-player for a Windows Playback menu. Hover to reveal the seek and playback buttons, which follow **UI size**. Drag the picture to move the mini-player. Use the restore button or Esc to return to your previous window. For games, use borderless windowed mode. |
 | Next video | N or **Next video in this folder**. Numbered videos sort numerically. This also works when a video finishes and the player returns to idle. |
 | Browse this folder | B or **Playback → Browse videos in this folder**. The current video is selected. Use the Up and Down keys and Enter. You can still browse after a video finishes. |
 | Fullscreen | F, F11, or the fullscreen icon. Esc returns to the window. |
@@ -44,7 +44,7 @@ The controls fade after about two seconds of uninterrupted viewing. They stay vi
 
 The timeline shows the timestamp as soon as you hover and requests a thumbnail right away. The nearest available thumbnail stays visible while you move and updates as frames arrive. Thumbnail timing depends on how quickly the video can be decoded.
 
-**Borders** offers **Dark**, pure **Black** (#000000), **Blur**, and **Ambient**. Blur fills the space the player already has around the picture. Ambient insets the sharp picture and surrounds it with a live, softened copy that fades toward the edges. Existing profiles that selected the previous Ambient keep the same appearance under Blur. The new Ambient is inspired by Wessel Kroos's MIT-licensed [Ambient light for YouTube](https://github.com/WesselKroos/youtube-ambilight).
+**Borders** offers **Dark**, pure **Black** (#000000), **Blur**, and **Ambient**. Blur fills the space the player already has around the picture. Ambient places the sharp picture over an enlarged, lightly softened projection of the same frame that fills the window edge to edge. Existing profiles that selected the original border blur keep it under Blur. Ambient is inspired by Wessel Kroos's MIT-licensed [Ambient light for YouTube](https://github.com/WesselKroos/youtube-ambilight).
 
 FrameNook accepts AVI, M2TS, M4V, MKV, MOV, MP4, MPEG, MPG, TS, VID, WebM, and WMV files. Playback depends on the video codec supported by bundled mpv. The playback guard checks for a local drive and a video track. Streaming, network browsing, casting, and recording are outside the UI.
 

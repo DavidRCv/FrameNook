@@ -133,16 +133,22 @@ function view.render(w, h, state, preferences)
     end
 
     local function draw_mini_player()
-        layout.s = clamp(math.min(w / 320, h / 180), 0.55, 1.1)
+        local base = clamp(math.min(w / 320, h / 180), 0.55, 1.1)
+        layout.s = math.min(base * preferences.scale / 100, w / 152, h / 96)
         local s = layout.s
+        local center = w / 2
         local return_x, return_y = w - 24 * s, 24 * s
         local play_y = h - 24 * s
         layout.system = box(w - 44 * s, 4 * s, w - 4 * s, 44 * s)
-        layout.bottom = box(w / 2 - 23 * s, h - 44 * s, w / 2 + 23 * s, h - 4 * s)
+        layout.bottom = box(center - 72 * s, h - 44 * s, center + 72 * s, h - 4 * s)
         circle(return_x, return_y, 17 * s, shadow, 0.72)
-        circle(w / 2, play_y, 18 * s, shadow, 0.72)
+        circle(center - 48 * s, play_y, 18 * s, shadow, 0.72)
+        circle(center, play_y, 18 * s, shadow, 0.72)
+        circle(center + 48 * s, play_y, 18 * s, shadow, 0.72)
         button("restore", return_x, return_y, 40, "return-window")
-        button(state.paused and "play" or "pause", w / 2, play_y, 46, "pause")
+        button("back", center - 48 * s, play_y, 44, "skip-back")
+        button(state.paused and "play" or "pause", center, play_y, 46, "pause")
+        button("forward", center + 48 * s, play_y, 44, "skip-forward")
     end
 
     local function draw_settings()
