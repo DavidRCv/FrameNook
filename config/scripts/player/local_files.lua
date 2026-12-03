@@ -2,15 +2,17 @@ local mp = require("mp")
 local utils = require("mp.utils")
 local windows = require("windows")
 
-local extensions = {
-    avi = true, m2ts = true, m4v = true, mkv = true, mov = true, mp4 = true,
-    mpeg = true, mpg = true, ts = true, webm = true, wmv = true,
-}
-local filter = "Video files|*.avi;*.m2ts;*.m4v;*.mkv;*.mov;*.mp4;*.mpeg;*.mpg;*.ts;*.webm;*.wmv"
+local video_extensions = {"avi", "m2ts", "m4v", "mkv", "mov", "mp4", "mpeg", "mpg", "ts", "vid", "webm", "wmv"}
+local extensions, patterns = {}, {}
+for _, extension in ipairs(video_extensions) do
+    extensions[extension] = true
+    patterns[#patterns + 1] = "*." .. extension
+end
+local filter = "Video files|" .. table.concat(patterns, ";")
 local subtitle_extensions = {srt = true, ass = true, ssa = true, vtt = true}
 local subtitle_filter = "Subtitle files|*.srt;*.ass;*.ssa;*.vtt"
 local picker_open = false
-local rejected, source, loaded, finished = false, nil, nil, nil
+local rejection, source, loaded, finished
 local files = {}
 
 local function notice(message)
@@ -18,35 +20,39 @@ local function notice(message)
 end
 
 local function file_path(path, allowed)
+    local local_file_required = "Choose a file on a local drive."
     if type(path) ~= "string" or path == "" or path:find("://", 1, true) then
-        return nil
+        return nil, nil, local_file_required
     end
     local full_path = utils.join_path(utils.getcwd(), path)
     local drive = full_path:match("^(%a:)[/\\]")
-    if not drive or full_path:sub(3):find(":", 1, true) then
-        return nil
+    if not drive or full_path:sub(3):find(":", 1, true) or not windows.is_local_drive(drive .. "\\") then
+        return nil, nil, local_file_required
     end
     local extension = full_path:lower():match("%.([%a%d]+)$")
-    if not allowed[extension] or not windows.is_local_drive(drive .. "\\") then return nil end
+    if not allowed[extension] then
+        return nil, nil, "This file extension is not supported."
+    end
     local info = utils.file_info(full_path)
     if info and info.is_file then return full_path, info end
+    return nil, nil, "The selected file could not be opened."
 end
 
 local function open_video(path)
-    local filename = file_path(path, extensions)
+    local filename, _, problem = file_path(path, extensions)
     if filename then
         mp.commandv("loadfile", filename, "replace")
     else
-        notice("Choose a video file on this PC.")
+        notice(problem)
     end
 end
 
 mp.add_hook("on_load", 45, function()
     finished = nil
-    local filename, info = file_path(mp.get_property("path"), extensions)
+    local filename, info, problem = file_path(mp.get_property("path"), extensions)
     source = filename and {path = filename, info = info} or nil
-    rejected = not source
-    if rejected then
+    rejection = problem
+    if rejection then
         -- Keep invalid inputs from reaching a file or network stream handler.
         mp.set_property("stream-open-filename", "null://")
     end
@@ -75,8 +81,9 @@ end
 mp.register_event("end-file", function(event)
     if previous and event.reason == "eof" then finished = previous end
     previous = nil
-    if rejected then
-        notice("Choose a video file on this PC.")
+    if rejection then
+        notice(rejection)
+        rejection = nil
     elseif event.reason == "error" then
         notice("This video could not be played.")
     end

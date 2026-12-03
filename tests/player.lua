@@ -83,6 +83,7 @@ local function fresh()
             ctx.thumbnails[id] = {command = command, done = callback}
             return id
         end
+        ctx.picker_command = command.args[#command.args]
         ctx.picker_requests = (ctx.picker_requests or 0) + 1
         ctx.callback = callback
     end
@@ -205,13 +206,15 @@ run("local input filters missing, directories, nonvideo suffixes, URL and UNC", 
     local c = fresh()
     load_source("local_files")
     c.files["C:\\audit\\Example.MKV"] = {is_file = true}
+    c.files["C:\\audit\\Example.VID"] = {is_file = true}
     c.files["C:\\audit\\Example.mp4"] = {is_dir = true}
     c.files["C:\\audit\\Music.mp3"] = {is_file = true}
     local inputs = {
         {path = "Example.MKV", accepted = true, looked_up = true},
+        {path = "Example.VID", accepted = true, looked_up = true},
         {path = "Example.mp4", looked_up = true},
-        {path = "Absent.webm", looked_up = true},
-        {path = "Music.mp3", looked_up = false},
+        {path = "Absent.webm", looked_up = true, notice = "The selected file could not be opened."},
+        {path = "Music.mp3", looked_up = false, notice = "This file extension is not supported."},
         {path = "https://example.invalid/file.mp4", looked_up = false},
         {path = "\\\\example.invalid\\share\\file.mp4", looked_up = false},
     }
@@ -221,6 +224,10 @@ run("local input filters missing, directories, nonvideo suffixes, URL and UNC", 
         c.hooks.on_load()
         check((c.props["stream-open-filename"] == nil) == (row.accepted == true), row.path)
         check((#c.lookups > 0) == row.looked_up, "lookup policy: " .. row.path)
+        if row.notice then
+            c.events["end-file"]({reason = "error"})
+            check(c.notice == row.notice, "incorrect open error: " .. row.path)
+        end
     end
 end)
 
@@ -245,6 +252,7 @@ run("file picker suppresses duplicates and recovers on cancel and error", functi
     c.messages["open-video"]()
     c.messages["open-video"]()
     check(c.picker_requests == 1, "duplicate picker request")
+    check(c.picker_command:find("*.vid", 1, true), "VID missing from the video picker")
     c.callback(true, {status = 0, stdout = ""})
     check(#c.commands == 0, "cancel must not open a file")
     c.messages["open-video"]()
@@ -252,18 +260,22 @@ run("file picker suppresses duplicates and recovers on cancel and error", functi
     check(c.notice and c.notice:find("Could not open", 1, true), "missing failure notice")
     c.messages["open-video"]()
     check(c.picker_requests == 3, "picker did not recover")
+    c.files["C:\\audit\\clip.vid"] = {is_file = true}
+    c.callback(true, {status = 0, stdout = "clip.vid\r\n"})
+    check(c.commands[1] and c.commands[1][2] == "C:\\audit\\clip.vid", "picker did not open VID")
 end)
 
 run("drop dispatch checks the first generated path", function()
     local c = fresh()
     load_source("local_files")
-    c.files["C:\\audit\\clip.mkv"] = {is_file = true}
+    c.files["C:\\audit\\clip.vid"] = {is_file = true}
     local observe = c.observations["dropped-files"]
-    observe(nil, {files = {"clip.mkv"}})
+    observe(nil, {files = {"clip.vid"}})
     check(c.commands[1] and c.commands[1][1] == "loadfile", "drop did not request playback")
     local count = #c.commands
     observe(nil, {files = {"notes.txt"}})
     check(#c.commands == count, "invalid dropped file was opened")
+    check(c.notice == "This file extension is not supported.", "incorrect drop error")
 end)
 
 run("mapped and unknown drives are rejected before looking up a file", function()
@@ -383,13 +395,13 @@ run("next video uses numerical ordering and only eligible local media", function
     local c = fresh()
     load_source("main")
     start_video(c, "Episode 2.mkv")
-    c.directory = {"Episode 50.mkv", "Episode 3.txt", "Episode 10.mkv", "Episode 2.mkv", "Episode 1.mkv"}
-    c.files["C:\\audit\\Episode 10.mkv"] = {is_file = true}
+    c.directory = {"Episode 50.mkv", "Episode 3.txt", "Episode 10.vid", "Episode 2.mkv", "Episode 1.mkv"}
+    c.files["C:\\audit\\Episode 10.vid"] = {is_file = true}
     c.messages["player-next-video"]()
-    check(c.commands[1][2] == "C:\\audit\\Episode 10.mkv", "incorrect next episode")
+    check(c.commands[1][2] == "C:\\audit\\Episode 10.vid", "incorrect next episode")
     end_video(c, "eof")
     c.messages["player-next-video"]()
-    check(c.commands[2][2] == "C:\\audit\\Episode 10.mkv", "cannot advance after finishing an episode")
+    check(c.commands[2][2] == "C:\\audit\\Episode 10.vid", "cannot advance after finishing an episode")
 end)
 
 run("resume survives an unopened prompt and clears after completion or opt-out", function()
