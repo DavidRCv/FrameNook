@@ -1,12 +1,18 @@
 # FrameNook
 
-A portable Windows x64 player for local videos. The interface is an original Lua controller running inside the bundled mpv engine.
+FrameNook is a portable video player for Windows x64. It plays files stored on your computer and keeps its controls out of the way while you watch. Extract the Windows build and run **FrameNook.exe**. Your settings and optional resume positions live beside the player, so they can travel with the folder.
+
+- **Find your place.** Hover over the timeline for a frame preview, hold an arrow key to seek, or resume a video where you left off.
+- **Choose how to watch.** Switch audio and subtitle tracks, import subtitle files, jump to chapters, and adjust speed and subtitle timing.
+- **Make it comfortable.** Resize the controls, choose dark, black, or ambient video borders, and continue to the next numbered video in the folder.
+
+The bundled [mpv](https://mpv.io/) engine handles decoding and rendering. FrameNook supplies the Windows launcher, Lua controls, and local-file handling. See [Player architecture and verification](docs/PLAYER.md) for the source layout and test workflow.
 
 ## Use it
 
 Extract the release ZIP into a folder you can write to and double-click **FrameNook.exe**. Use **Open video**, the folder icon, Ctrl+O, or drag a local video into the window. From File Explorer you can also choose **Open with** and browse to FrameNook.exe.
 
-FrameNook 1.0.3 keeps one player window per Windows session. Opening a video from Explorer again replaces playback in that window. Opening FrameNook without a file brings the current player forward. If Windows prevents it from taking focus, its taskbar button flashes.
+This branch keeps one player window per Windows session. Opening a video from Explorer again replaces playback in that window. Opening FrameNook without a file brings the current player forward. If Windows prevents it from taking focus, its taskbar button flashes.
 
 In the source checkout, **Open Player.cmd** runs the development copy and **Open Demo.cmd** plays the generated 24-second demo.
 
@@ -39,7 +45,7 @@ The timeline shows the timestamp as soon as you hover and requests a thumbnail r
 
 **Borders** offers Dark, pure Black (#000000), and Ambient. Ambient uses a live blur from the video to fill the space around the picture. The setting applies to letterboxing and pillarboxing made by the player. A video that fits the window already uses the available space. The player saves these preferences in its local config directory.
 
-The picker accepts common video extensions, including MP4, MKV, MOV, AVI, and WebM. The playback guard checks for a local drive and a video track. Streaming, network browsing, casting, and recording are outside the UI.
+FrameNook accepts AVI, M2TS, M4V, MKV, MOV, MP4, MPEG, MPG, TS, VID, WebM, and WMV files. Playback depends on the video codec supported by bundled mpv. The playback guard checks for a local drive and a video track. Streaming, network browsing, casting, and recording are outside the UI.
 
 ## Set up a fresh checkout
 

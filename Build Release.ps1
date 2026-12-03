@@ -3,7 +3,7 @@ param([switch]$LauncherOnly)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$version = '1.0.3'
+$version = '1.0.4'
 $name = "FrameNook-$version-win-x64"
 $release = Join-Path $PSScriptRoot 'release'
 $folder = Join-Path $release $name

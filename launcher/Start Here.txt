@@ -1,4 +1,4 @@
-FrameNook 1.0.3 for Windows x64
+FrameNook 1.0.4 for Windows x64
 
 Extract the entire folder to a location you can write to, then open FrameNook.exe.
 You can drag a local video into the window or use Ctrl+O. To open a video from
