@@ -1,5 +1,11 @@
 # FrameNook
 
+## Bug reports and continuation
+
+- For a FrameNook bug report, continuation, or fix verification, read `.agents/skills/framenook-debug/SKILL.md` before proposing a fix. For a continuation, read the named handoff or `docs/local/BUG_STATUS.md`, then confirm the checkout, branch, revision, and affected build. If the skill is unavailable, use the bug record and `docs/PLAYER.md` to recover the last verified observation and next check. Honor the requested scope.
+
+## Project workflow
+
 - Read the UI behavior in README.md and the design and test notes in docs/PLAYER.md before changing the player.
 - Keep the app on portable Windows x64 mpv. The runtime is pinned and fetched by Install Runtime.ps1.
 - Use the modules under config/scripts/player for playback state, drawing, preferences, and local file handling. Keep keyboard bindings in config/input.conf and talk to the playback engine through mpv's API.
