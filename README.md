@@ -50,7 +50,9 @@ FrameNook accepts AVI, M2TS, M4V, MKV, MOV, MP4, MPEG, MPG, TS, VID, WebM, and W
 
 Run **Install Runtime.ps1** from PowerShell to fetch the pinned mpv 0.42.0 Windows x64 release into the checkout. The script compares the download against the release SHA-256. The launcher reads this checkout's mpv configuration. To regenerate the demo, run **New Demo Clip.ps1** with FFmpeg on PATH.
 
-Run **Build Release.ps1** with Visual Studio C++ x64 Build Tools and a Windows SDK installed. It verifies the runtime hash, builds the launcher, and assembles the portable folder and ZIP under the ignored release directory. The archive starts with a fresh local profile. To carry over existing development preferences, copy the development config/player-settings.ini into the package's config directory before opening FrameNook.
+Run **Build Release.ps1** with Visual Studio C++ x64 Build Tools and a Windows SDK installed. It verifies the runtime hash, builds the launcher, applies the same Windows icon and name to a copy of the engine, and assembles the portable folder and ZIP under the ignored release directory. The archive starts with a fresh local profile. To carry over existing development preferences, copy the development config/player-settings.ini into the package's config directory before opening FrameNook.
+
+**Open Player.cmd** builds the development launcher and branded playback engine on its first run. Run **Build Release.ps1 -LauncherOnly** after changing the native launcher or its branding.
 
 When upgrading from a previous portable release, copy its config/player-settings.ini into the new config directory to keep your settings and saved playback positions.
 

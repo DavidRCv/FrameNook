@@ -35,8 +35,15 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
     DWORD length = GetModuleFileNameW(nullptr, location.data(), static_cast<DWORD>(location.size()));
     if (length == 0 || length >= location.size()) return fail(L"Could not find the FrameNook folder.");
     location.resize(length);
-    const std::wstring directory = location.substr(0, location.find_last_of(L'\\') + 1);
-    const std::wstring runtime = directory + L"runtime\\mpv.exe";
+    std::wstring directory = location.substr(0, location.find_last_of(L'\\') + 1);
+    constexpr std::wstring_view development_folder = L"\\artifacts\\";
+    if (directory.size() >= development_folder.size() &&
+        directory.compare(directory.size() - development_folder.size(), development_folder.size(),
+                          development_folder) == 0 &&
+        GetFileAttributesW((directory + L"config\\mpv.conf").c_str()) == INVALID_FILE_ATTRIBUTES) {
+        directory.resize(directory.size() - development_folder.size() + 1);
+    }
+    const std::wstring runtime = directory + L"runtime\\FrameNook.exe";
     if (GetFileAttributesW(runtime.c_str()) == INVALID_FILE_ATTRIBUTES ||
         GetFileAttributesW((directory + L"config\\mpv.conf").c_str()) == INVALID_FILE_ATTRIBUTES) {
         return fail(L"Extract the whole FrameNook folder so that config and runtime are beside the executable.");
