@@ -1,20 +1,57 @@
-# FrameNook
+<div align="center">
+  <img src="docs/images/icon.png" width="76" alt="">
+  <h1>FrameNook</h1>
+  <p>A little Windows player for the videos you already have.</p>
+  <p><strong><a href="https://github.com/DavidRCv/FrameNook/releases/latest/download/FrameNook-1.0.5-win-x64.zip">Download FrameNook 1.0.5 for Windows x64</a></strong> · <a href="#keyboard-and-mouse">Controls</a> · <a href="https://github.com/DavidRCv/FrameNook/releases">Releases</a></p>
+</div>
 
-FrameNook is a portable video player for Windows x64. It plays files stored on your computer and keeps its controls out of the way while you watch. Extract the Windows build and run **FrameNook.exe**. Your settings and optional resume positions live beside the player, so they can travel with the folder.
+You know when you want to show someone *that one part* of a video, and the only thing you remember is what it looked like?
 
-- **Find your place.** Hover over the timeline for a frame preview, hold an arrow key to seek, or resume a video where you left off.
-- **Choose how to watch.** Switch audio and subtitle tracks, import subtitle files, jump to chapters, and adjust speed and subtitle timing.
-- **Make it comfortable.** Resize the controls, choose dark, black, or ambient video borders, and continue to the next numbered video in the folder.
+Move your mouse along the timeline. You can look around without losing your place.
 
-The bundled [mpv](https://mpv.io/) engine handles decoding and rendering. FrameNook supplies the Windows launcher, Lua controls, and local-file handling. See [Player architecture and verification](docs/PLAYER.md) for the source layout and test workflow.
+![FrameNook paused at 0:21 on the opening parachute, with a thumbnail preview of the Mars landing at 2:54](docs/images/preview.png)
 
-The default branch contains the portable player. The [single-player branch](https://github.com/DavidRCv/FrameNook/tree/feature/single-player) also includes one-window playback and an in-player folder browser.
+Here I’m still at **0:21**, watching the parachute open. That little window shows what happens at **2:54**. Click to go there, or move the mouse away and keep watching.
 
-## Use it
+<details>
+<summary>And when you leave the mouse alone?</summary>
 
-Extract the release ZIP into a folder you can write to and double-click **FrameNook.exe**. Use **Open video**, the folder icon, Ctrl+O, or drag a local video into the window. From File Explorer you can also choose **Open with** and browse to FrameNook.exe.
+![The parachute sequence playing in FrameNook after the timeline and controls have faded away](docs/images/watching.png)
 
-In the source checkout, **Open Player.cmd** runs the development copy and **Open Demo.cmd** plays the generated 24-second demo.
+The controls fade away after a couple of seconds. Move the mouse to bring them back.
+
+</details>
+
+## Settle in
+
+1. [Download the Windows x64 ZIP](https://github.com/DavidRCv/FrameNook/releases/latest/download/FrameNook-1.0.5-win-x64.zip) and extract the **whole folder** somewhere you can write to.
+2. Open **FrameNook.exe** beside **Start Here.txt**. Everything you need to play a local file is in the folder, including [mpv](https://mpv.io/).
+3. Drop a video into the window or press **Ctrl+O**. **Space** pauses, **F** goes fullscreen and **Esc** brings you back.
+
+Had to leave halfway through? Open the same file again and choose **Resume** or **Start over**. If you’d rather start fresh every time, press **P** and turn off **Remember positions**. That also clears your saved positions.
+
+## “I have the subtitles. They’re just a little late.”
+
+Press **P**, choose **Subtitle timing** and pick **Show 100 ms earlier**. You can also move them later or reset the timing. If you’re looking for a different track, press **A**. You can pick another audio track, switch subtitles or load a separate subtitle file.
+
+![FrameNook’s track picker with Mission control audio and the example Landing notes subtitle selected](docs/images/tracks.png)
+
+<details>
+<summary>Where do I change the timing?</summary>
+
+![Subtitle timing menu with earlier, later and reset options](docs/images/timing.png)
+
+</details>
+
+*The footage is [Perseverance landing on Mars](https://www.youtube.com/watch?v=4czjS9h4Fpg), courtesy of NASA/JPL-Caltech. I added a short example subtitle track to the local copy for this screenshot.*
+
+## A few things I’d try
+
+- Press **N** after an episode to open the next numbered video in the same folder.
+- If a video leaves empty space around the picture, try **Settings → Borders → Ambient**. It fills the space with a soft blur from the video.
+- Moving the player to another computer? Take the whole folder. Your settings and saved positions travel with it in `config/player-settings.ini`. Keep that file private when sharing a copy.
+
+## Keyboard and mouse
 
 | Action | Control |
 | --- | --- |
@@ -47,6 +84,10 @@ The timeline shows the timestamp as soon as you hover and requests a thumbnail r
 FrameNook accepts AVI, M2TS, M4V, MKV, MOV, MP4, MPEG, MPG, TS, VID, WebM, and WMV files. Playback depends on the video codec supported by bundled mpv. The playback guard checks for a local drive and a video track. Streaming, network browsing, casting, and recording are outside the UI.
 
 ## Set up a fresh checkout
+
+The default branch contains the portable player. The [single-player branch](https://github.com/DavidRCv/FrameNook/tree/feature/single-player) also includes one-window playback and an in-player folder browser.
+
+In the source checkout, **Open Player.cmd** runs the development copy and **Open Demo.cmd** plays the generated 24-second demo.
 
 Run **Install Runtime.ps1** from PowerShell to fetch the pinned mpv 0.42.0 Windows x64 release into the checkout. The script compares the download against the release SHA-256. The launcher reads this checkout's mpv configuration. To regenerate the demo, run **New Demo Clip.ps1** with FFmpeg on PATH.
 
